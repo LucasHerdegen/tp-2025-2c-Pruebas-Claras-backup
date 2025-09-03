@@ -25,13 +25,16 @@ void* servidor_query()
 
 void* handle_query(void* arg)
 {
-    int *socket_ptr = (int *)arg;
-    int socket_query = *socket_ptr;
-    free(socket_ptr);
+    int socket_query = *(int*)arg;
 
+    Query* query = malloc(sizeof(Query));
+    query->estado = READY;
+    query->qid = qid_global++;
+    query->socket = socket_query;
 
-
-
+    pthread_mutex_lock(&mutex_ready);
+    list_add(lista_ready, query);
+    pthread_mutex_unlock(&mutex_ready);
 
     return NULL;
 }

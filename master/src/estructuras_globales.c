@@ -4,3 +4,11 @@ t_config* config;
 t_log* logger;
 t_config_master config_master;
 uint32_t qid_global = 0;
+
+t_list* lista_ready;
+t_list* lista_exec;
+t_list* lista_exit;
+
+pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_exec = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_exit = PTHREAD_MUTEX_INITIALIZER;

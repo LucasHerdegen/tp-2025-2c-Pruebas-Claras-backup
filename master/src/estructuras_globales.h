@@ -24,11 +24,24 @@ typedef struct
 {
     uint32_t qid;
     Estado estado;
+    int socket;
+    uint32_t prioridad;
+    uint32_t pc;
+    uint32_t tiempo_espera;
+    // char* archivo;
 } Query;
 
 extern t_config* config;
 extern t_log* logger;
 extern t_config_master config_master;
 extern uint32_t qid_global;
+
+extern t_list* lista_ready;
+extern t_list* lista_exec;
+extern t_list* lista_exit;
+
+extern pthread_mutex_t mutex_ready;
+extern pthread_mutex_t mutex_exec;
+extern pthread_mutex_t mutex_exit;
 
 #endif

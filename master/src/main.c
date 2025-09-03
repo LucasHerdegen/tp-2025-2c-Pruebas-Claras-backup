@@ -37,5 +37,7 @@ void iniciar_master(t_config* config, t_log* logger)
     log_info(logger, "Algoritmo planificación: %s", config_master.algoritmo_planificacion);
     log_info(logger, "Tiempo aging: %d", config_master.tiempo_aging);
 
-    config_destroy(config);
+    lista_ready = list_create();
+    lista_exec = list_create();
+    lista_exit = list_create();
 }
