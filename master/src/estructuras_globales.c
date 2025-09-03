@@ -8,6 +8,7 @@ uint32_t qid_global = 0;
 t_list* lista_ready;
 t_list* lista_exec;
 t_list* lista_exit;
+t_list* lista_workers;
 
 pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_exec = PTHREAD_MUTEX_INITIALIZER;

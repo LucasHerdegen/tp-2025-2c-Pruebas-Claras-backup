@@ -31,6 +31,13 @@ typedef struct
     // char* archivo;
 } Query;
 
+typedef struct 
+{
+    bool ocupado;
+    int socket;
+    uint32_t id;
+} Worker;
+
 extern t_config* config;
 extern t_log* logger;
 extern t_config_master config_master;
@@ -39,6 +46,7 @@ extern uint32_t qid_global;
 extern t_list* lista_ready;
 extern t_list* lista_exec;
 extern t_list* lista_exit;
+extern t_list* lista_workers;
 
 extern pthread_mutex_t mutex_ready;
 extern pthread_mutex_t mutex_exec;

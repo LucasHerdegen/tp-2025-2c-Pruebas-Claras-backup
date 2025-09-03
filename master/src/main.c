@@ -40,4 +40,5 @@ void iniciar_master(t_config* config, t_log* logger)
     lista_ready = list_create();
     lista_exec = list_create();
     lista_exit = list_create();
+    lista_workers = list_create();
 }

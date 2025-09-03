@@ -24,6 +24,10 @@ typedef enum
 	PAQUETE
 } op_code;
 
+typedef enum 
+{
+	HANDSHAKE = 40
+} op_code_master_worker;
 
 typedef struct
 {
@@ -53,7 +57,7 @@ int esperar_cliente(int);
 
 t_list *recibir_paquete(int);
 
-op_code recibir_operacion(int);
+int recibir_operacion(int);
 
 // Emisor
 int crear_conexion(char *ip, char *puerto);
