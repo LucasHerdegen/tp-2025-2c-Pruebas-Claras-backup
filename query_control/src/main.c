@@ -26,6 +26,9 @@ int main(int argc, char* argv[])
         exit(EXIT_FAILURE);
     }
 
+    log_info(logger, "## Conexión al Master exitosa. IP: %s, Puerto: %s",
+            config_query.ip_master, config_query.puerto_master);
+
     t_paquete* paquete = crear_paquete();
 
     agregar_a_paquete(paquete, query_file, strlen(query_file));
@@ -35,7 +38,7 @@ int main(int argc, char* argv[])
     enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
 
-    log_info(logger, "Conexión establecida con Master para Query: %s de prioridad % d",
+    log_info(logger, "## Solicitud de ejecución de Query: %s, prioridad: %u",
             query_file, prioridad);
 
     while (true)
