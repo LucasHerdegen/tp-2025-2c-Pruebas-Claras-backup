@@ -27,7 +27,7 @@ typedef struct
     int socket;
     uint32_t prioridad;
     uint32_t pc;
-    uint32_t tiempo_espera;
+    t_temporal* tiempo_espera;
     // char* archivo;
 } Query;
 

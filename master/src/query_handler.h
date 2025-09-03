@@ -5,6 +5,6 @@
 
 void* servidor_query();
 
-void* handle_query(void* args);
+void registrar_query(int socket_query);
 
 #endif
