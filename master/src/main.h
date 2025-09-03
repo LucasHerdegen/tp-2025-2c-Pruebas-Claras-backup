@@ -6,6 +6,6 @@
 #include "query_handler.h"
 #include "worker_handler.h"
 
-void iniciar_master(t_config*, t_log*);
+void iniciar_master();
 
 #endif 

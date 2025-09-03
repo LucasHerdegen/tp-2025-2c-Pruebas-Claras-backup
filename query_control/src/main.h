@@ -15,6 +15,6 @@ extern t_log* logger;
 extern t_config* config;
 extern t_config_query config_query;
 
-void iniciar_query();
+void iniciar_query(char* config_file);
 
 #endif

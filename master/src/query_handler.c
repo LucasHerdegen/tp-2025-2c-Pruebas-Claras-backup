@@ -1,5 +1,19 @@
 #include "query_handler.h"
 
+void iniciar_servidor_query()
+{
+    pthread_t hilo_servidor;
+    int res = pthread_create(&hilo_servidor, NULL, servidor_query, NULL);
+
+    if (res != 0)
+    {
+        log_error(logger, "Error al levantar el servidor para Querys... Terminando programa.");
+        exit(EXIT_FAILURE);
+    }
+
+    pthread_detach(hilo_servidor);
+}
+
 void* servidor_query()
 {
     int socket_servidor = iniciar_servidor(config_master.puerto_query);

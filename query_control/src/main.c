@@ -6,19 +6,51 @@ t_config_query config_query;
 
 int main(int argc, char* argv[])
 {
-    iniciar_query();
-
     if (argc != 4)
+    {
+        perror("Parámetros insuficientes.");
+        exit(EXIT_FAILURE);
+    }
+
+    char* config_file = strdup(argv[1]);
+    char* query_file = strdup(argv[2]);
+    uint32_t prioridad = (uint32_t)atoi(argv[3]);
+
+    iniciar_query(config_file);
+
+    int socket = crear_conexion(config_query.ip_master, config_query.puerto_master);
+
+    if (socket == -1)
+    {
+        log_error(logger, "No se pudo establecer conexión con Master... Terminando programa.");
+        exit(EXIT_FAILURE);
+    }
+
+    t_paquete* paquete = crear_paquete();
+
+    agregar_a_paquete(paquete, query_file, strlen(query_file));
+    agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
+    paquete->codigo_operacion = HANDSHAKE_MASTER_QUERY;
+
+    enviar_paquete(paquete, socket);
+    eliminar_paquete(paquete);
+
+    log_info(logger, "Conexión establecida con Master para Query: %s de prioridad % d",
+            query_file, prioridad);
+
+    while (true)
     {
 
     }
 
+
+
     return 0;
 }
 
-void iniciar_query()
+void iniciar_query(char* config_file)
 {
-    config = config_create("query.config");
+    config = config_create(config_file);
 
     if (!config)
     {

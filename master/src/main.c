@@ -4,10 +4,14 @@ int main(int argc, char* argv[])
 {
     iniciar_master(config, logger);
 
+    iniciar_servidor_query();
+
+    while (true);
+
     return 0;
 }
 
-void iniciar_master(t_config* config, t_log* logger)
+void iniciar_master()
 {
     config = config_create("master.config");
 
