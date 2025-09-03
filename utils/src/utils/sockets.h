@@ -10,7 +10,9 @@
 #include <string.h>
 #include <commons/log.h>
 #include <commons/collections/list.h>
+#include <commons/config.h>
 #include <assert.h>
+#include <pthread.h>
 
 typedef enum
 {
