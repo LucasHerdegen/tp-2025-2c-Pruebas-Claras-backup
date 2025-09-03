@@ -17,13 +17,38 @@ void* servidor_query()
 
 void registrar_query(int socket_query)
 {
+    int codigo_operacion = recibir_operacion(socket_query);
+
+    if (codigo_operacion != HANDSHAKE_MASTER_QUERY)
+        return;
+    
+    t_list* query_data = recibir_paquete(socket_query);
+    char* path = strdup((char*)list_get(query_data, 0));
+    uint32_t prioridad = *(uint32_t*)list_get(query_data, 1);
+
+    list_destroy_and_destroy_elements(query_data, free);
+
     Query* query = malloc(sizeof(Query));
     query->estado = READY;
     query->qid = qid_global++;
     query->socket = socket_query;
     query->tiempo_espera = temporal_create();
+    query->path = path;
+    query->prioridad = prioridad;
 
     pthread_mutex_lock(&mutex_ready);
     list_add(lista_ready, query);
     pthread_mutex_unlock(&mutex_ready);
+
+    int grado;
+    sem_getvalue(&grado_multiprogramacion, &grado);
+
+    log_info(logger,
+        "## Se conecta un Query Control para ejecutar la Query %s con prioridad %u - Id asignado: %u. Nivel multiprogramación %d",
+        query->path,
+        query->prioridad,
+        query->qid,
+        grado
+    );
 }
+

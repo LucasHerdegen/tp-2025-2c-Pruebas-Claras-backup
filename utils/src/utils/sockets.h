@@ -10,6 +10,7 @@
 #include <string.h>
 #include <assert.h>
 #include <pthread.h>
+#include <semaphore.h>
 
 #include <commons/log.h>
 #include <commons/collections/list.h>
@@ -26,8 +27,13 @@ typedef enum
 
 typedef enum 
 {
-	HANDSHAKE = 40
+	HANDSHAKE_MASTER_WORKER = 40
 } op_code_master_worker;
+
+typedef enum 
+{
+	HANDSHAKE_MASTER_QUERY = 30
+} op_code_master_query;
 
 typedef struct
 {

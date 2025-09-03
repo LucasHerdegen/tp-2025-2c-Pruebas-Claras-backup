@@ -13,3 +13,6 @@ t_list* lista_workers;
 pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_exec = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_exit = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
+
+sem_t grado_multiprogramacion;
