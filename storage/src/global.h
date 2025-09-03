@@ -3,6 +3,11 @@
 
 #include <utils/sockets.h>
 
+typedef struct 
+{
+    int fs_size;
+    int block_size; 
+} SuperBlock;
 
 typedef struct
 {
@@ -14,7 +19,9 @@ typedef struct
     t_log_level log_level;
 } ConfigStorage;
 
-extern ConfigStorage config_storage; 
+extern ConfigStorage config_storage;
+extern SuperBlock super_block;  
+
 extern t_log* logger; 
 
 #endif
