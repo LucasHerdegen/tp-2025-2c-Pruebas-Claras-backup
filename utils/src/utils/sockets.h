@@ -13,6 +13,7 @@
 #include <commons/config.h>
 #include <assert.h>
 #include <pthread.h>
+#include <dirent.h>
 
 typedef enum
 {
