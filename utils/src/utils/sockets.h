@@ -8,9 +8,12 @@
 #include <sys/socket.h>
 #include <netdb.h>
 #include <string.h>
+#include <assert.h>
+
 #include <commons/log.h>
 #include <commons/collections/list.h>
-#include <assert.h>
+#include <commons/config.h>
+
 
 typedef enum
 {
