@@ -1,5 +1,4 @@
 #include "main.h"
-#include "estructuras_globales.h"
 
 int main(int argc, char* argv[])
 {
@@ -37,4 +36,6 @@ void iniciar_master(t_config* config, t_log* logger)
     log_info(logger, "Puerto worker: %s", config_master.puerto_worker);
     log_info(logger, "Algoritmo planificación: %s", config_master.algoritmo_planificacion);
     log_info(logger, "Tiempo aging: %d", config_master.tiempo_aging);
+
+    config_destroy(config);
 }

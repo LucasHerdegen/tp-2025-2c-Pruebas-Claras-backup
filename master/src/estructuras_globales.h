@@ -1,5 +1,5 @@
-#ifndef ESTRUCTURAS_GLOBALES_
-#define ESTRUCTURAS_GLOBALES_
+#ifndef ESTRUCTURAS_GLOBALES_H_
+#define ESTRUCTURAS_GLOBALES_H_
 
 #include "../../utils/src/utils/sockets.h"
 
@@ -12,8 +12,23 @@ typedef struct
     t_log_level log_level;
 } t_config_master;
 
+typedef enum 
+{
+    READY,
+    EXEC,
+    EXIT
+} Estado;
+
+
+typedef struct
+{
+    uint32_t qid;
+    Estado estado;
+} Query;
+
 extern t_config* config;
 extern t_log* logger;
 extern t_config_master config_master;
+extern uint32_t qid_global;
 
 #endif
