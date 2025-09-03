@@ -1,12 +1,14 @@
 #include "filesystem.h"
 
+t_config* config_superblock;
+
 void inicializarFilesystem()
 {
-    if (config_store.fresh_start)
+    if (config_storage.fresh_start)
     {
         log_info(logger,"Iniciando el File System desde cero...");
 
-        t_config* config_superblock = config_create("superblock.config");
+        config_superblock = config_create("superblock.config");
 
         limpiarDirectorio();
 
