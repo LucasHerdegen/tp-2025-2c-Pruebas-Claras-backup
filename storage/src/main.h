@@ -1,19 +1,8 @@
 #ifndef MAIN
 #define MAIN
 
-#include <utils/sockets.h>
-typedef struct
-{
-    int puerto_escucha;
-    bool fresh_start;
-    char* punto_montaje;
-    int retardo_operaciones;
-    int retardo_acceso_a_bloque;
-    t_log_level log_level;
-} ConfigStorage;
+#include "global.h"
 
-extern ConfigStorage config_storage;
 
-void inicializar_config();
 
 #endif

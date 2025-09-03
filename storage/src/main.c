@@ -1,9 +1,20 @@
 #include "main.h"
+
 t_config* config_file;
+
+ConfigStorage config_storage; 
 
 t_log* logger;
 
-ConfigStorage config_storage;
+static void inicializar_config()
+{
+    config_storage.puerto_escucha = config_get_int_value(config_file, "PUERTO_ESCUCHA");
+    config_storage.fresh_start = strcmp(config_get_string_value(config_file, "FRESH_START"), "TRUE") == 0;
+    config_storage.punto_montaje = config_get_string_value(config_file, "PUNTO_MONTAJE");
+    config_storage.retardo_operaciones = config_get_int_value(config_file, "RETARDO_OPERACION");
+    config_storage.retardo_acceso_a_bloque = config_get_int_value(config_file, "RETARDO_ACCESO_BLOQUE");
+    config_storage.log_level = log_level_from_string(config_get_string_value(config_file, "LOG_LEVEL"));
+}
 
 int main(int argc, char* argv[]) {
 
@@ -19,12 +30,3 @@ int main(int argc, char* argv[]) {
 }
 
 
-void inicializar_config()
-{
-    config_storage.puerto_escucha = config_get_int_value(config_file, "PUERTO_ESCUCHA");
-    config_storage.fresh_start = strcmp(config_get_string_value(config_file, "FRESH_START"), "TRUE") == 0;
-    config_storage.punto_montaje = config_get_string_value(config_file, "PUNTO_MONTAJE");
-    config_storage.retardo_operaciones = config_get_int_value(config_file, "RETARDO_OPERACION");
-    config_storage.retardo_acceso_a_bloque = config_get_int_value(config_file, "RETARDO_ACCESO_BLOQUE");
-    config_storage.log_level = log_level_from_string(config_get_string_value(config_file, "LOG_LEVEL"));
-}
