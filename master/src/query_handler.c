@@ -36,6 +36,8 @@ void registrar_query(int socket_query)
     query->path = path;
     query->prioridad = prioridad;
 
+    sem_wait(&grado_multiprogramacion);
+
     pthread_mutex_lock(&mutex_ready);
     list_add(lista_ready, query);
     pthread_mutex_unlock(&mutex_ready);

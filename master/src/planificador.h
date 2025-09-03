@@ -3,5 +3,10 @@
 
 #include "estructuras_globales.h"
 
+void iniciar_planificador();
+
+void* planificador_fifo();
+
+void* planificador_prioridades();
 
 #endif

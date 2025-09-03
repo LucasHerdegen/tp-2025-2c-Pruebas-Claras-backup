@@ -4,7 +4,6 @@ int main(int argc, char* argv[])
 {
     iniciar_master(config, logger);
 
-
     return 0;
 }
 
