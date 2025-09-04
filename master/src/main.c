@@ -2,7 +2,7 @@
 
 int main(int argc, char* argv[])
 {
-    iniciar_master(config, logger);
+    iniciar_master();
 
     iniciar_servidor_query();
 

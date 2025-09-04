@@ -121,7 +121,7 @@ void* gestionar_ejecucion(void* arg)
 
     agregar_a_paquete(paquetex, query->path, strlen(query->path) + 1);
     agregar_a_paquete(paquetex, &(query->qid), sizeof(uint32_t));
-    agregar_a_paquete(paquetex, &(query->qid), sizeof(uint32_t));
+    agregar_a_paquete(paquetex, &(query->pc), sizeof(uint32_t));
 
     enviar_paquete(paquetex, worker->socket);
     eliminar_paquete(paquetex);
@@ -319,20 +319,17 @@ void gestionar_desconexion_query(Query* query, bool estaba_en_worker)
     bool encontrado = false;
 
     pthread_mutex_lock(&mutex_ready);
-    int cant_ready = list_size(lista_ready);
-    pthread_mutex_unlock(&mutex_ready);
 
-    for (int i = 0; i < cant_ready && !encontrado; i++)
+    for (int i = 0; i < list_size(lista_ready) && !encontrado; i++)
     {
         if (query == list_get(lista_ready, i))
         {
-            pthread_mutex_lock(&mutex_ready);
             list_remove(lista_ready, i);
-            pthread_mutex_unlock(&mutex_ready);
-
             encontrado = true;
         }
     }
+
+    pthread_mutex_unlock(&mutex_ready);
 
     pthread_mutex_lock(&mutex_exec);
     int cant_exec = list_size(lista_exec);
@@ -379,6 +376,6 @@ void liberar_query(Query* query)
 
 void liberar_worker(Worker* worker)
 {
-    liberar_query(worker->query_asociada);
+    worker->query_asociada = NULL;
     free(worker);
 }
