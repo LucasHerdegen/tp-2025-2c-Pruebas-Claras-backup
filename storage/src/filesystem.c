@@ -10,14 +10,14 @@ void inicializarFilesystem()
 
         config_superblock = config_create("superblock.config");
 
+
         limpiarDirectorio();
 
         crearEstructuras();
 
         inicializarBitmap();
-
+        
         crearInitialFile();
-
 
     } else {
         log_info(logger, "Cargando el File System preexistente...");
@@ -98,10 +98,12 @@ void eliminarDirectorioRecursivamente(const char* path)
 
     while ((entrada = readdir(sub_directorio)) != NULL)
     {
-        if (strcmp(entrada->d_name, ".") != 0 || strcmp(entrada->d_name, "..") != 0)
+        if (strcmp(entrada->d_name, ".") == 0 || strcmp(entrada->d_name, "..") == 0)
         {
-            snprintf(sub_ruta, sizeof(sub_ruta), "%s%s", path, entrada->d_name);
+            continue;
         }
+
+        snprintf(sub_ruta, sizeof(sub_ruta), "%s%s", path, entrada->d_name);
 
         if (entrada->d_type == DT_DIR)
         {
