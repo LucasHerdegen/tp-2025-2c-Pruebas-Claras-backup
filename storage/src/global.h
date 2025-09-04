@@ -19,8 +19,19 @@ typedef struct
     t_log_level log_level;
 } ConfigStorage;
 
+typedef struct
+{
+    char ruta_physical_blocks[1024];
+    char ruta_files[1024];
+    char ruta_bitmap[1024];
+    char ruta_blocks_hash_index[1024];
+} RutasStorage;
+
+
 extern ConfigStorage config_storage;
-extern SuperBlock super_block;  
+extern SuperBlock super_block;
+extern RutasStorage rutas_storage;
+
 
 extern t_log* logger; 
 
