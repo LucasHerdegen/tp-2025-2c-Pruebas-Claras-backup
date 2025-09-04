@@ -39,6 +39,8 @@ typedef struct
     uint32_t id;
 } Worker;
 
+bool esta_conectado(int);
+
 extern t_config* config;
 extern t_log* logger;
 extern t_config_master config_master;

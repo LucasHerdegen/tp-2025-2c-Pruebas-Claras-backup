@@ -16,3 +16,20 @@ pthread_mutex_t mutex_exit = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
 
 sem_t grado_multiprogramacion;
+
+bool esta_conectado(int socket_fd)
+{
+    char buffer;
+    int result = recv(socket_fd, &buffer, 1, MSG_PEEK);
+
+    if (result > 0) 
+        return true;
+    
+    if (result == 0)
+        return false;
+    
+    if (errno == EAGAIN || errno == EWOULDBLOCK) 
+        return true;
+        
+    return false;
+}
