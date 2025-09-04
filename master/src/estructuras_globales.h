@@ -37,6 +37,7 @@ typedef struct
     bool ocupado;
     int socket;
     uint32_t id;
+    Query* query_asociada;
 } Worker;
 
 bool esta_conectado(int);

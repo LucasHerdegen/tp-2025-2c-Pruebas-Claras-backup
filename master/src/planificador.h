@@ -17,10 +17,14 @@ void* planificador_prioridades();
 
 Worker* buscar_worker_libre();
 
-void* mandar_ejecucion(void* arg);
+void* gestionar_ejecucion(void* arg);
 
 void gestionar_desconexion_worker(Worker* worker);
 
-void gestionar_desconexion_query(Query* query);
+void gestionar_desconexion_query(Query* query, bool estaba_en_worker);
+
+void liberar_query(Query* query);
+
+void liberar_worker(Worker* worker);
 
 #endif

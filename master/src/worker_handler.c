@@ -28,6 +28,7 @@ void registrar_worker(int socket_worker)
     list_destroy_and_destroy_elements(worker_data, free);
 
     Worker* worker = malloc(sizeof(Worker));
+    worker->query_asociada = NULL;
     worker->ocupado = false;
     worker->socket = socket_worker;
     worker->id = worker_id;

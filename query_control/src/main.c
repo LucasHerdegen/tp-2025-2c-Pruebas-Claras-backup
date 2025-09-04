@@ -31,7 +31,7 @@ int main(int argc, char* argv[])
 
     t_paquete* paquete = crear_paquete();
 
-    agregar_a_paquete(paquete, query_file, strlen(query_file));
+    agregar_a_paquete(paquete, query_file, strlen(query_file) + 1);
     agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
     paquete->codigo_operacion = HANDSHAKE_MASTER_QUERY;
 

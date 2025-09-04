@@ -67,4 +67,3 @@ void registrar_query(int socket_query)
         grado
     );
 }
-
