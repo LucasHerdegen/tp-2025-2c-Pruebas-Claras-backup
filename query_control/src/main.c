@@ -48,16 +48,38 @@ int main(int argc, char* argv[])
         switch(mensaje_master)
         {
             case LECTURA_ARCHIVO:
-                /* ... */
+                t_list* master_data = recibir_paquete(socket);
+
+                if (!master_data)
+                {
+                    log_error(logger, "Se recibió un paquete nulo... Ignorando.");
+                    break;
+                }
+
+                if (list_size(master_data) < 2)
+                {
+                    log_error(logger, "Se recibió un formato inesperado de Master... Ignorando");
+                    break;
+                }
+
+                char* file_tag = list_get(master_data, 0);
+                char* contenido = list_get(master_data, 1);
+
+                log_info(logger, "## Lectura realizada: Archivo %s, contenido: %s", file_tag, contenido);
+
+                list_destroy_and_destroy_elements(master_data, free);
+
                 break;
 
             case FINALIZACION_QUERY:
-                /* ... */
+                log_info(logger, "## Query Finalizada - Fin archivo");
+                terminar_query(socket, config_file, query_file);
+
                 break;
                 
             case -1:
-                log_error(logger, "Se desconectó Master... Terminando Query Control.");
-                terminar_query();
+                log_error(logger, "## Query Finalizada - Desconexión Master");
+                terminar_query(socket, config_file, query_file);
                 break;
 
             default:
@@ -90,16 +112,17 @@ void iniciar_query(char* config_file)
         perror("log_create");
         exit(EXIT_FAILURE);
     }
-
-    log_info(logger, "IP Master: %s", config_query.ip_master);
-    log_info(logger, "Puerto Master: %s", config_query.puerto_master);
-    log_info(logger, "Log Level: %d", config_query.level);
 }
 
-void terminar_query()
+void terminar_query(int socket, char* config_file, char* query_file)
 {
     log_destroy(logger);
     config_destroy(config);
+    
+    liberar_conexion(socket);
+
+    free(config_file);
+    free(query_file);
 
     exit(EXIT_SUCCESS);
 }
