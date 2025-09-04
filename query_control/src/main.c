@@ -43,10 +43,28 @@ int main(int argc, char* argv[])
 
     while (true)
     {
+        int mensaje_master = recibir_operacion(socket);
 
+        switch(mensaje_master)
+        {
+            case LECTURA_ARCHIVO:
+                /* ... */
+                break;
+
+            case FINALIZACION_QUERY:
+                /* ... */
+                break;
+                
+            case -1:
+                log_error(logger, "Se desconectó Master... Terminando Query Control.");
+                terminar_query();
+                break;
+
+            default:
+                log_warning(logger, "Se recibió un mensaje desconocido de Master... Ignorando.");
+                break;
+        }
     }
-
-
 
     return 0;
 }
@@ -76,4 +94,12 @@ void iniciar_query(char* config_file)
     log_info(logger, "IP Master: %s", config_query.ip_master);
     log_info(logger, "Puerto Master: %s", config_query.puerto_master);
     log_info(logger, "Log Level: %d", config_query.level);
+}
+
+void terminar_query()
+{
+    log_destroy(logger);
+    config_destroy(config);
+
+    exit(EXIT_SUCCESS);
 }

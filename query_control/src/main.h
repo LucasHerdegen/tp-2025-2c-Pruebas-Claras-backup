@@ -17,4 +17,6 @@ extern t_config_query config_query;
 
 void iniciar_query(char* config_file);
 
+void terminar_query();
+
 #endif

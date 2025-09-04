@@ -33,7 +33,9 @@ typedef enum
 
 typedef enum 
 {
-	HANDSHAKE_MASTER_QUERY = 30
+	HANDSHAKE_MASTER_QUERY = 30,
+	LECTURA_ARCHIVO,
+	FINALIZACION_QUERY
 } op_code_master_query;
 
 typedef struct

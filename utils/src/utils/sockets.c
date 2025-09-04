@@ -64,7 +64,7 @@ int recibir_operacion(int socket_cliente)
 	else
 	{
 		close(socket_cliente);
-		return ERROR;
+		return -1;
 	}
 }
 
