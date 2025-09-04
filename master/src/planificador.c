@@ -74,6 +74,11 @@ void* planificador_fifo()
             
             pthread_detach(hilo_ejecutor);
         }
+        else
+        {
+            log_info(logger, "[DEBUG] No hay nadie en READY");
+            sleep(1);
+        }
     }
 
     return NULL;
@@ -107,14 +112,14 @@ void* gestionar_ejecucion(void* arg)
     Worker* worker = ejecucion->worker;
     Query* query = ejecucion->query;
 
-    t_paquete* paquete = crear_paquete();
+    t_paquete* paquetex = crear_paquete();
 
-    agregar_a_paquete(paquete, query->path, strlen(query->path) + 1);
-    agregar_a_paquete(paquete, &(query->qid), sizeof(uint32_t));
-    agregar_a_paquete(paquete, &(query->qid), sizeof(uint32_t));
+    agregar_a_paquete(paquetex, query->path, strlen(query->path) + 1);
+    agregar_a_paquete(paquetex, &(query->qid), sizeof(uint32_t));
+    agregar_a_paquete(paquetex, &(query->qid), sizeof(uint32_t));
 
-    enviar_paquete(paquete, worker->socket);
-    eliminar_paquete(paquete);
+    enviar_paquete(paquetex, worker->socket);
+    eliminar_paquete(paquetex);
 
     query->estado = EXEC;
     query->tiempo_espera = 0;
@@ -126,6 +131,7 @@ void* gestionar_ejecucion(void* arg)
     log_info(logger, "## Se envía la Query %u al Worker %u", query->qid, worker->id);
 
     bool hay_que_finalizar = false;
+    t_paquete* paquete;
 
     while (!hay_que_finalizar)
     {
@@ -137,13 +143,46 @@ void* gestionar_ejecucion(void* arg)
 
             hay_que_finalizar = true;
 
+            char* motivo = "Fin de instrucciones";
+
+            paquete = crear_paquete();
+            paquete->codigo_operacion = FINALIZACION;
+            agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
+            enviar_paquete(paquete, query->socket);
+            eliminar_paquete(paquete);
+
+            pthread_mutex_lock(&mutex_exec);
+            int cant_exec = list_size(lista_exec);
+            pthread_mutex_unlock(&mutex_exec);
+
+            bool encontrado = false;
+
+            for (int i = 0; i < cant_exec && !encontrado; i++)
+            {
+                if (query == list_get(lista_exec, i))
+                {
+                    encontrado = true;
+                    pthread_mutex_lock(&mutex_exec);
+                    list_remove(lista_exec, i);
+                    pthread_mutex_unlock(&mutex_exec);
+                }
+            }
+
+            query->estado = EXIT;
+    
+            sem_post(&grado_multiprogramacion);
+
+            log_info(logger, "## Se terminó la Query %u en el Worker %u", query->qid, worker->id);
+
+            liberar_query(query);
+
             break;
 
             case LECTURA_QUERY:
 
             t_list* worker_data = recibir_paquete(worker->socket);
 
-            if (!paquete)
+            if (!worker_data)
             {
                 log_error(logger, "Paquete vacio por parte de Worker");
                 break;
@@ -160,7 +199,7 @@ void* gestionar_ejecucion(void* arg)
             char* lectura = strdup(list_get(worker_data, 0));
             list_destroy_and_destroy_elements(worker_data, free);
 
-            t_paquete* paquete = crear_paquete();
+            paquete = crear_paquete();
             paquete->codigo_operacion = LECTURA_ARCHIVO;
             agregar_a_paquete(paquete, lectura, strlen(lectura) + 1);
             enviar_paquete(paquete, query->socket);

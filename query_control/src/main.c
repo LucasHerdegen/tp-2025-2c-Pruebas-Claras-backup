@@ -41,6 +41,8 @@ int main(int argc, char* argv[])
     log_info(logger, "## Solicitud de ejecución de Query: %s, prioridad: %u",
             query_file, prioridad);
 
+    t_list* master_data = NULL;
+
     while (true)
     {
         int mensaje_master = recibir_operacion(socket);
@@ -48,7 +50,7 @@ int main(int argc, char* argv[])
         switch(mensaje_master)
         {
             case LECTURA_ARCHIVO:
-                t_list* master_data = recibir_paquete(socket);
+                master_data = recibir_paquete(socket);
 
                 if (!master_data)
                 {
@@ -71,8 +73,15 @@ int main(int argc, char* argv[])
 
                 break;
 
-            case FINALIZACION_QUERY:
-                log_info(logger, "## Query Finalizada - Fin archivo");
+            case FINALIZACION:
+                master_data = recibir_paquete(socket);
+
+                char* motivo = list_get(master_data, 0);
+
+                log_info(logger, "## Query Finalizada - %s", motivo);
+
+                list_destroy_and_destroy_elements(master_data, free);
+
                 terminar_query(socket, config_file, query_file);
 
                 break;
