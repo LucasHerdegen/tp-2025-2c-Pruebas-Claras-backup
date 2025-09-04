@@ -16,8 +16,15 @@
 #include <commons/log.h>
 #include <commons/collections/list.h>
 #include <commons/config.h>
+#include <commons/config.h>
 #include <commons/temporal.h>
 
+#include <pthread.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <commons/bitarray.h>
+#include <sys/mman.h>
+#include <fcntl.h>
 
 typedef enum
 {
