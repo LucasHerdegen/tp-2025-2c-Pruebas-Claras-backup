@@ -54,7 +54,12 @@ void* planificador_fifo()
             pthread_mutex_unlock(&mutex_workers);
 
             if (!worker_libre)
+            {
+                log_info(logger, "[DEBUG] No hay Workers libres.");
+                sleep(1);
                 continue;
+            }
+                
 
             if (!esta_conectado(worker_libre->socket))
                 gestionar_desconexion_worker(worker_libre);
