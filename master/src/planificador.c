@@ -46,8 +46,8 @@ void* planificador_fifo()
             if (!query)
                 continue;
             
-            if (!esta_conectado(query->socket))
-                gestionar_desconexion_query(query, false);
+            // if (!esta_conectado(query->socket))
+            //     gestionar_desconexion_query(query, false);
 
             pthread_mutex_lock(&mutex_workers);
             Worker* worker_libre = buscar_worker_libre();
@@ -61,8 +61,8 @@ void* planificador_fifo()
             }
                 
 
-            if (!esta_conectado(worker_libre->socket))
-                gestionar_desconexion_worker(worker_libre);
+            // if (!esta_conectado(worker_libre->socket))
+            //     gestionar_desconexion_worker(worker_libre);
 
             worker_libre->ocupado = true;
             worker_libre->query_asociada = query;
@@ -123,8 +123,11 @@ void* gestionar_ejecucion(void* arg)
     agregar_a_paquete(paquetex, &(query->qid), sizeof(uint32_t));
     agregar_a_paquete(paquetex, &(query->pc), sizeof(uint32_t));
 
-    enviar_paquete(paquetex, worker->socket);
+    int res = enviar_paquete(paquetex, worker->socket);
     eliminar_paquete(paquetex);
+
+    if (res < 0)
+        gestionar_desconexion_worker(worker);
 
     query->estado = EXEC;
     query->tiempo_espera = 0;
@@ -137,6 +140,7 @@ void* gestionar_ejecucion(void* arg)
 
     bool hay_que_finalizar = false;
     t_paquete* paquete;
+    res = 0;
 
     while (!hay_que_finalizar)
     {
@@ -153,8 +157,13 @@ void* gestionar_ejecucion(void* arg)
             paquete = crear_paquete();
             paquete->codigo_operacion = FINALIZACION;
             agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
-            enviar_paquete(paquete, query->socket);
+            res = enviar_paquete(paquete, query->socket);
             eliminar_paquete(paquete);
+
+            if (res < 0)
+            {
+                
+            }
 
             pthread_mutex_lock(&mutex_exec);
             int cant_exec = list_size(lista_exec);
@@ -207,8 +216,13 @@ void* gestionar_ejecucion(void* arg)
             paquete = crear_paquete();
             paquete->codigo_operacion = LECTURA_ARCHIVO;
             agregar_a_paquete(paquete, lectura, strlen(lectura) + 1);
-            enviar_paquete(paquete, query->socket);
+            res = enviar_paquete(paquete, query->socket);
             eliminar_paquete(paquete);
+
+            if (res < 0)
+            {
+
+            }
 
             log_info(logger,
                 "## Se envía un mensaje de lectura de la Query %u en el Worker %u al Query Control",
@@ -237,22 +251,19 @@ void* gestionar_ejecucion(void* arg)
 void gestionar_desconexion_worker(Worker* worker)
 {
     pthread_mutex_lock(&mutex_workers);
-    int cant_workers = list_size(lista_workers);
-    pthread_mutex_unlock(&mutex_workers);
 
     bool encontrado = false;
 
-    for (int i = 0; i < cant_workers && !encontrado; i++)
+    for (int i = 0; i < list_size(lista_workers) && !encontrado; i++)
     {
         if (worker == list_get(lista_workers, i))
         {
-            pthread_mutex_lock(&mutex_workers);
             list_remove(lista_workers, i);
-            pthread_mutex_unlock(&mutex_workers);
-
             encontrado = true;
         }
     }
+
+    pthread_mutex_unlock(&mutex_workers);
 
     if (!encontrado)
     {
@@ -332,27 +343,23 @@ void gestionar_desconexion_query(Query* query, bool estaba_en_worker)
     pthread_mutex_unlock(&mutex_ready);
 
     pthread_mutex_lock(&mutex_exec);
-    int cant_exec = list_size(lista_exec);
-    pthread_mutex_unlock(&mutex_exec);
 
-    for (int i = 0; i < cant_exec && !encontrado; i++)
+    for (int i = 0; i < list_size(lista_exec) && !encontrado; i++)
     {
         if (query == list_get(lista_exec, i))
         {
-            pthread_mutex_lock(&mutex_exec);
             list_remove(lista_exec, i);
-            pthread_mutex_unlock(&mutex_exec);
-
             encontrado = true;
         }
     }
+
+    pthread_mutex_unlock(&mutex_exec);
 
     if (!encontrado)
     {
         log_warning(logger, "Como que no se encontró");
         return;
     }
-        
 
     query->estado = EXIT;
     

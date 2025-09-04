@@ -6,6 +6,8 @@ int main(int argc, char* argv[])
 
     iniciar_servidor_query();
 
+    iniciar_servidor_worker();
+
     iniciar_planificador();
 
     while (true);

@@ -1,5 +1,19 @@
 #include "worker_handler.h"
 
+void iniciar_servidor_worker()
+{
+    pthread_t hilo;
+    int res = pthread_create(&hilo, NULL, servidor_worker, NULL);
+
+    if (res != 0)
+    {
+        log_error(logger, "Error al levantar servidor de Workers");
+        exit(EXIT_FAILURE);
+    }
+    
+    pthread_detach(hilo);
+}
+
 void* servidor_worker()
 {
     int socket_servidor = iniciar_servidor(config_master.puerto_worker);
