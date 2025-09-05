@@ -45,9 +45,6 @@ void* planificador_fifo()
 
             if (!query)
                 continue;
-            
-            // if (!esta_conectado(query->socket))
-            //     gestionar_desconexion_query(query, false);
 
             pthread_mutex_lock(&mutex_workers);
             Worker* worker_libre = buscar_worker_libre();
@@ -60,8 +57,6 @@ void* planificador_fifo()
                 continue;
             } 
 
-            // if (!esta_conectado(worker_libre->socket))
-            //     gestionar_desconexion_worker(worker_libre);
             list_remove(lista_ready, 0);
 
             worker_libre->ocupado = true;
@@ -116,21 +111,43 @@ void* gestionar_ejecucion(void* arg)
     Ejecucion* ejecucion = (Ejecucion*) arg;
     Worker* worker = ejecucion->worker;
     Query* query = ejecucion->query;
+    int res;
+
+    t_paquete* paquete_q = crear_paquete();
+
+    paquete_q->codigo_operacion = EJECUCION;
+    agregar_a_paquete(paquete_q, &(query->pc), sizeof(uint32_t));
+
+    res = enviar_paquete(paquete_q, query->socket);
+    eliminar_paquete(paquete_q);
+
+    if (res < 0)
+    {
+        gestionar_desconexion_query(query, false);
+        desocupar_worker(worker);
+        
+        return NULL;
+    }
 
     t_paquete* paquetex = crear_paquete();
 
+    paquetex->codigo_operacion = EJECUCION_QUERY;
     agregar_a_paquete(paquetex, query->path, strlen(query->path) + 1);
     agregar_a_paquete(paquetex, &(query->qid), sizeof(uint32_t));
     agregar_a_paquete(paquetex, &(query->pc), sizeof(uint32_t));
 
-    int res = enviar_paquete(paquetex, worker->socket);
+    res = enviar_paquete(paquetex, worker->socket);
     eliminar_paquete(paquetex);
 
     if (res < 0)
+    {
         gestionar_desconexion_worker(worker);
 
+        return NULL;
+    }
+
     query->estado = EXEC;
-    query->tiempo_espera = 0;
+    temporal_destroy(query->tiempo_espera);
     
     pthread_mutex_lock(&mutex_exec);
     list_add(lista_exec, query);
@@ -139,8 +156,7 @@ void* gestionar_ejecucion(void* arg)
     log_info(logger, "## Se envía la Query %u al Worker %u", query->qid, worker->id);
 
     bool hay_que_finalizar = false;
-    t_paquete* paquete;
-    res = 0;
+    t_paquete* paquete = NULL;
 
     while (!hay_que_finalizar)
     {
@@ -162,25 +178,32 @@ void* gestionar_ejecucion(void* arg)
 
             if (res < 0)
             {
-                
+                gestionar_desconexion_query(query, false);
+                desocupar_worker(worker);
+
+                return NULL;
             }
 
             pthread_mutex_lock(&mutex_exec);
-            int cant_exec = list_size(lista_exec);
-            pthread_mutex_unlock(&mutex_exec);
-
+            
             bool encontrado = false;
+            Query* actual = NULL;
 
-            for (int i = 0; i < cant_exec && !encontrado; i++)
+            for (int i = 0; i < list_size(lista_exec) && !encontrado; i++)
             {
-                if (query == list_get(lista_exec, i))
+                actual = list_get(lista_exec, i);
+
+                if (query->qid == actual->qid)
                 {
                     encontrado = true;
-                    pthread_mutex_lock(&mutex_exec);
                     list_remove(lista_exec, i);
-                    pthread_mutex_unlock(&mutex_exec);
                 }
             }
+
+            pthread_mutex_unlock(&mutex_exec);
+
+            if (!encontrado)
+                log_error(logger, "????");
 
             query->estado = EXIT;
     
@@ -188,7 +211,7 @@ void* gestionar_ejecucion(void* arg)
 
             log_info(logger, "## Se terminó la Query %u en el Worker %u", query->qid, worker->id);
 
-            liberar_query(query);
+            liberar_query(actual);
 
             break;
 
@@ -201,14 +224,14 @@ void* gestionar_ejecucion(void* arg)
                 log_error(logger, "Paquete vacio por parte de Worker");
                 break;
             }
-            if (!esta_conectado(query->socket))
-            {
-                gestionar_desconexion_query(query, true);
-                worker->ocupado = false;
-                worker->query_asociada = NULL;
+            // if (!esta_conectado(query->socket))
+            // {
+            //     gestionar_desconexion_query(query, true);
+            //     worker->ocupado = false;
+            //     worker->query_asociada = NULL;
                 
-                return NULL;
-            }
+            //     return NULL;
+            // }
 
             char* lectura = strdup(list_get(worker_data, 0));
             list_destroy_and_destroy_elements(worker_data, free);
@@ -216,12 +239,14 @@ void* gestionar_ejecucion(void* arg)
             paquete = crear_paquete();
             paquete->codigo_operacion = LECTURA_ARCHIVO;
             agregar_a_paquete(paquete, lectura, strlen(lectura) + 1);
+
             res = enviar_paquete(paquete, query->socket);
             eliminar_paquete(paquete);
 
             if (res < 0)
             {
-
+                gestionar_desconexion_query(query, false);
+                desocupar_worker(worker);
             }
 
             log_info(logger,
@@ -253,10 +278,13 @@ void gestionar_desconexion_worker(Worker* worker)
     pthread_mutex_lock(&mutex_workers);
 
     bool encontrado = false;
+    Worker* actual = NULL;
 
     for (int i = 0; i < list_size(lista_workers) && !encontrado; i++)
     {
-        if (worker == list_get(lista_workers, i))
+        actual = list_get(lista_workers, i);
+
+        if (worker->id == actual->id)
         {
             list_remove(lista_workers, i);
             encontrado = true;
@@ -271,40 +299,13 @@ void gestionar_desconexion_worker(Worker* worker)
         return;
     }
 
-    // encontrado = false;
-
     if (worker->ocupado)
     {
-        // Query* query_a_sacar;
-
-        // pthread_mutex_lock(&mutex_exec);
-        // int cant_exec = list_size(lista_exec);
-        // pthread_mutex_unlock(&mutex_exec);
-
-        // for (int i = 0; i < cant_exec && !encontrado; i++)
-        // {
-        //     if (worker->query_asociada == list_get(lista_exec, i))
-        //     {
-        //         query_a_sacar = list_remove(lista_exec, i);
-        //         encontrado = true;
-        //     }
-        // }
-
-        // if (!encontrado)
-        // {
-        //     log_error(logger, "qqqq");
-        //     return;
-        // }
-
         log_error(logger,
             "## Se desconecta el Worker %u - Se finaliza la Query %u - Cantidad total de Workers: %d",
             worker->id, worker->query_asociada->qid, list_size(lista_workers));
         
         gestionar_desconexion_query(worker->query_asociada, true);
-
-        // pthread_mutex_lock(&mutex_ready);
-        // list_add(lista_ready, query_a_sacar);
-        // pthread_mutex_unlock(&mutex_ready);
     }
     else
         log_error(logger,
@@ -314,9 +315,9 @@ void gestionar_desconexion_worker(Worker* worker)
     liberar_worker(worker);
 }
 
-void gestionar_desconexion_query(Query* query, bool estaba_en_worker)
+void gestionar_desconexion_query(Query* query, bool notifico_a_query)
 {
-    if (estaba_en_worker)
+    if (notifico_a_query)
     {
         char* motivo = "Desconexión Worker";
 
@@ -328,12 +329,14 @@ void gestionar_desconexion_query(Query* query, bool estaba_en_worker)
     }
 
     bool encontrado = false;
+    Query* actual = NULL;
 
     pthread_mutex_lock(&mutex_ready);
 
     for (int i = 0; i < list_size(lista_ready) && !encontrado; i++)
     {
-        if (query == list_get(lista_ready, i))
+        actual = list_get(lista_ready, i);
+        if (query->qid == actual->qid)
         {
             list_remove(lista_ready, i);
             encontrado = true;
@@ -346,7 +349,9 @@ void gestionar_desconexion_query(Query* query, bool estaba_en_worker)
 
     for (int i = 0; i < list_size(lista_exec) && !encontrado; i++)
     {
-        if (query == list_get(lista_exec, i))
+        actual = list_get(lista_exec, i);
+
+        if (query->qid == actual->qid)
         {
             list_remove(lista_exec, i);
             encontrado = true;
@@ -371,18 +376,27 @@ void gestionar_desconexion_query(Query* query, bool estaba_en_worker)
         "## Se desconecta un Query Control. Se finaliza la Query %u con prioridad %u. Nivel multiprogramación %d",
         query->qid, query->prioridad, grado);
 
-    liberar_query(query);
+    liberar_query(actual);
 }
 
 void liberar_query(Query* query)
 {
     free(query->path);
-    temporal_destroy(query->tiempo_espera);
+    query->path = NULL;
+    if (query->tiempo_espera)
+        temporal_destroy(query->tiempo_espera);
     free(query);
+    query = NULL;
 }
 
 void liberar_worker(Worker* worker)
 {
     worker->query_asociada = NULL;
     free(worker);
+}
+
+void desocupar_worker(Worker* worker)
+{
+    worker->ocupado = false;
+    worker->query_asociada = NULL;
 }

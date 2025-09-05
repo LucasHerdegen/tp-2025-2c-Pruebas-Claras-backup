@@ -30,14 +30,16 @@ typedef enum
 {
 	HANDSHAKE_MASTER_WORKER = 40,
 	LECTURA_QUERY,
-	FINALIZACION_QUERY
+	FINALIZACION_QUERY,
+	EJECUCION_QUERY
 } op_code_master_worker;
 
 typedef enum 
 {
 	HANDSHAKE_MASTER_QUERY = 30,
 	LECTURA_ARCHIVO,
-	FINALIZACION
+	FINALIZACION,
+	EJECUCION
 } op_code_master_query;
 
 typedef struct
