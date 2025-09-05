@@ -58,11 +58,11 @@ void* planificador_fifo()
                 log_info(logger, "[DEBUG] No hay Workers libres.");
                 sleep(1);
                 continue;
-            }
-                
+            } 
 
             // if (!esta_conectado(worker_libre->socket))
             //     gestionar_desconexion_worker(worker_libre);
+            list_remove(lista_ready, 0);
 
             worker_libre->ocupado = true;
             worker_libre->query_asociada = query;

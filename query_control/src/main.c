@@ -30,11 +30,9 @@ int main(int argc, char* argv[])
             config_query.ip_master, config_query.puerto_master);
 
     t_paquete* paquete = crear_paquete();
-
+    paquete->codigo_operacion = HANDSHAKE_MASTER_QUERY;
     agregar_a_paquete(paquete, query_file, strlen(query_file) + 1);
     agregar_a_paquete(paquete, &prioridad, sizeof(uint32_t));
-    paquete->codigo_operacion = HANDSHAKE_MASTER_QUERY;
-
     enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
 

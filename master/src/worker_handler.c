@@ -22,8 +22,8 @@ void* servidor_worker()
     {
         int socket_worker = esperar_cliente(socket_servidor);
 
-        if (socket_worker != 1)
-        registrar_worker(socket_worker);
+        if (socket_worker != -1)
+            registrar_worker(socket_worker);
     }
 
     return NULL;
