@@ -2,17 +2,18 @@
 #define FILESYSTEM_H_
 #include "global.h"
 #include "operaciones_fs.h"
+#include <commons/string.h>
 
-void inicializarFilesystem();
+void inicializar_filesystem();
 
-void limpiarDirectorio();
+void limpiar_directorio();
 
-void crearEstructuras();
+void crear_estructuras();
 
-void inicializarBitmap();
+void inicializar_bitmap();
 
-void eliminarDirectorioRecursivamente(const char *path);
+void eliminar_directorio_recursivamente(const char *path);
 
-void crearBloquesFisicos();
+void crear_bloques_fisicos();
 
 #endif

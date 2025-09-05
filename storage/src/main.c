@@ -1,17 +1,15 @@
 #include "main.h"
 
-t_config* config_file;
+t_config *config_file;
 ConfigStorage config_storage;
-t_log* logger;
-
+t_log *logger;
 
 static void inicializar_storage()
-{   
+{
     config_file = config_create("storage.config");
     if (!config_file)
     {
         printf("No se pudo crear el config (storage.config).");
-        
     }
 
     config_storage.puerto_escucha = config_get_int_value(config_file, "PUERTO_ESCUCHA");
@@ -29,14 +27,13 @@ static void inicializar_storage()
     }
 }
 
-int main(int argc, char* argv[]) 
+int main(int argc, char *argv[])
 {
     inicializar_storage();
+    inicializar_filesystem();
 
     config_destroy(config_file);
     log_destroy(logger);
 
     return 0;
 }
-
-

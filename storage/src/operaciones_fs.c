@@ -2,6 +2,7 @@
 
 void crear_file(char *file_name, char *initial_tag)
 {
+    log_info(logger, "Creando archivo: %s con etiqueta inicial: %s", file_name, initial_tag);
 }
 
 void truncar_archivo(int size)

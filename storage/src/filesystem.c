@@ -4,7 +4,7 @@ t_config *config_superblock;
 RutasStorage rutas_storage;
 SuperBlock super_block;
 
-void inicializarFilesystem()
+void inicializar_filesystem()
 {
     if (config_storage.fresh_start)
     {
@@ -17,13 +17,13 @@ void inicializarFilesystem()
         super_block.fs_size = config_get_int_value(config_superblock, "FS_SIZE");
         super_block.blocks_count = super_block.fs_size / super_block.block_size;
 
-        limpiarDirectorio();
+        limpiar_directorio();
 
-        crearEstructuras();
+        crear_estructuras();
 
-        crearBloquesFisicos();
+        crear_bloques_fisicos();
 
-        inicializarBitmap();
+        inicializar_bitmap();
 
         crear_file("initial_file", "BASE");
     }
@@ -33,7 +33,7 @@ void inicializarFilesystem()
     }
 }
 
-void limpiarDirectorio()
+void limpiar_directorio()
 {
     log_info(logger, "Limpiando el directorio de montaje...");
 
@@ -61,7 +61,7 @@ void limpiarDirectorio()
 
         if (entrada->d_type == DT_DIR)
         {
-            eliminarDirectorioRecursivamente(ruta);
+            eliminar_directorio_recursivamente(ruta);
         }
         else
         {
@@ -75,7 +75,7 @@ void limpiarDirectorio()
     log_info(logger, "Directorio limpio!");
 }
 
-void crearEstructuras()
+void crear_estructuras()
 {
     log_info(logger, "Creando la estructura de archivos y directorios nativos...");
 
@@ -128,7 +128,7 @@ void crearEstructuras()
     log_info(logger, "Estructuras creadas exitosamente.");
 }
 
-void inicializarBitmap()
+void inicializar_bitmap()
 {
     log_info(logger, "Inicializando el bitmap...");
 
@@ -170,7 +170,7 @@ void inicializarBitmap()
     fclose(bitmap_file);
 }
 
-void eliminarDirectorioRecursivamente(const char *path)
+void eliminar_directorio_recursivamente(const char *path)
 {
     DIR *sub_directorio = opendir(path);
     if (sub_directorio == NULL)
@@ -193,7 +193,7 @@ void eliminarDirectorioRecursivamente(const char *path)
 
         if (entrada->d_type == DT_DIR)
         {
-            eliminarDirectorioRecursivamente(sub_ruta);
+            eliminar_directorio_recursivamente(sub_ruta);
         }
         else
         {
@@ -211,7 +211,7 @@ void eliminarDirectorioRecursivamente(const char *path)
     }
 }
 
-void crearBloquesFisicos()
+void crear_bloques_fisicos()
 {
     log_info(logger, "Creando archivos de bloques físicos...");
 
