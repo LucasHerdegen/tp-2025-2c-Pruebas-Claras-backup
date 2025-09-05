@@ -180,6 +180,5 @@ void eliminarDirectorioRecursivamente(const char* path)
 
 void crearBloquesFisicos()
 {
-
-
+    
 }

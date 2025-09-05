@@ -1,5 +1,5 @@
-#ifndef H_FILESYSTEM
-#define H_FILESYSTEM
+#ifndef FILESYSTEM_H_
+#define FILESYSTEM_H_
 #include "global.h"
 
 void inicializarFilesystem();
@@ -14,5 +14,6 @@ void crearInitialFile();
 
 void eliminarDirectorioRecursivamente(const char* path);
 
+void crearBloquesFisicos();
 
 #endif
