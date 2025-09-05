@@ -22,10 +22,10 @@ typedef struct
 
 typedef struct
 {
-    char ruta_physical_blocks[1024];
-    char ruta_files[1024];
-    char ruta_bitmap[1024];
-    char ruta_blocks_hash_index[1024];
+    char* ruta_physical_blocks;
+    char* ruta_files;
+    char* ruta_bitmap;
+    char* ruta_blocks_hash_index;
 } RutasStorage;
 
 

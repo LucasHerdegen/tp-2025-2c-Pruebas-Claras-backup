@@ -37,7 +37,6 @@ void limpiarDirectorio()
 
     DIR* directorio_raiz;
     struct dirent* entrada;
-    char ruta[1024];
 
     directorio_raiz = opendir(config_storage.punto_montaje);
 
@@ -54,7 +53,9 @@ void limpiarDirectorio()
             continue;
         }
 
-        snprintf (ruta, sizeof(ruta), "%s/%s", config_storage.punto_montaje, entrada->d_name);
+        int size_ruta = snprintf(NULL, 0, "%s/%s",config_storage.punto_montaje, entrada->d_name);
+        char* ruta = malloc(size_ruta + 1);
+        snprintf (ruta, size_ruta + 1, "%s/%s", config_storage.punto_montaje, entrada->d_name);
 
         if (entrada->d_type == DT_DIR)
         {
@@ -76,10 +77,21 @@ void crearEstructuras()
 {
     log_info(logger, "Creando la estructura de archivos y directorios nativos...");
 
-    snprintf(rutas_storage.ruta_physical_blocks, sizeof(rutas_storage.ruta_physical_blocks), "%s/physical_blocks", config_storage.punto_montaje);
-    snprintf(rutas_storage.ruta_files, sizeof(rutas_storage.ruta_files), "%s/files", config_storage.punto_montaje);
-    snprintf(rutas_storage.ruta_bitmap, sizeof(rutas_storage.ruta_bitmap), "%s/bitmap.bin", config_storage.punto_montaje);
-    snprintf(rutas_storage.ruta_blocks_hash_index, sizeof(rutas_storage.ruta_blocks_hash_index), "%s/blocks_hash_index.config", config_storage.punto_montaje);
+    int size_physical_blocks = snprintf(NULL, 0, "%s/physical_blocks", config_storage.punto_montaje);
+    rutas_storage.ruta_physical_blocks = malloc(size_physical_blocks + 1);
+    snprintf(rutas_storage.ruta_physical_blocks, size_physical_blocks + 1, "%s/physical_blocks", config_storage.punto_montaje);
+    
+    int size_files = snprintf(NULL, 0, "%s/files", config_storage.punto_montaje);
+    rutas_storage.ruta_files = malloc(size_files + 1);
+    snprintf(rutas_storage.ruta_files, size_files + 1, "%s/files", config_storage.punto_montaje);
+    
+    int size_bitmap = snprintf(NULL, 0, "%s/bitmap.bin",config_storage.punto_montaje);
+    rutas_storage.ruta_bitmap = malloc(size_bitmap + 1);
+    snprintf(rutas_storage.ruta_bitmap, size_bitmap + 1, "%s/bitmap.bin", config_storage.punto_montaje);
+    
+    int size_blocks_hash_index = snprintf(NULL, 0, "%s/blocks_hash_index.config", config_storage.punto_montaje);
+    rutas_storage.ruta_blocks_hash_index = malloc(size_blocks_hash_index + 1);
+    snprintf(rutas_storage.ruta_blocks_hash_index, size_blocks_hash_index + 1, "%s/blocks_hash_index.config", config_storage.punto_montaje);
 
     mkdir(rutas_storage.ruta_physical_blocks, 0777);
     mkdir(rutas_storage.ruta_files, 0777);
@@ -152,8 +164,6 @@ void eliminarDirectorioRecursivamente(const char* path)
     }
 
     struct dirent* entrada;
-    char sub_ruta[1024];
-
 
     while ((entrada = readdir(sub_directorio)) != NULL)
     {
@@ -162,7 +172,9 @@ void eliminarDirectorioRecursivamente(const char* path)
             continue;
         }
 
-        snprintf(sub_ruta, sizeof(sub_ruta), "%s/%s", path, entrada->d_name);
+        int size_sub_ruta = snprintf(NULL, 0, "%s/%s", path, entrada->d_name);
+        char* sub_ruta = malloc(size_sub_ruta + 1);
+        snprintf(sub_ruta, size_sub_ruta + 1, "%s/%s", path, entrada->d_name);
 
         if (entrada->d_type == DT_DIR)
         {
@@ -186,20 +198,24 @@ void crearBloquesFisicos()
 
     int digitos_por_bloque = (super_block.blocks_count > 1) ? (int)ceil(log10(super_block.blocks_count)) : 1;
 
-    char ruta_bloque[2048];
     for (int i = 0; i < super_block.blocks_count ; i++)
     {
-        snprintf(ruta_bloque, sizeof(ruta_bloque),"%s/block%0*d.dat", rutas_storage.ruta_physical_blocks, digitos_por_bloque, i);
+        int size_ruta_bloque = snprintf(NULL, 0, "%s/block%0d.dat", rutas_storage.ruta_physical_blocks, digitos_por_bloque,i);
+        char* ruta_bloque = malloc(size_ruta_bloque + 1);
+        snprintf(ruta_bloque, size_ruta_bloque + 1,"%s/block%0*d.dat", rutas_storage.ruta_physical_blocks, digitos_por_bloque, i);
 
         FILE* bloque_físico = fopen(ruta_bloque, "wb");
+        
         if (!bloque_físico)
         {
             log_error(logger, "No se pudo crear el archivo de bloque: %s", ruta_bloque);
+            free(ruta_bloque);
             continue;
         }
         
         ftruncate(fileno(bloque_físico), super_block.block_size);
         fclose(bloque_físico);
+        free(ruta_bloque);
     }
 
     log_info(logger, "Archivos de bloques físicos creados correctamente.");
