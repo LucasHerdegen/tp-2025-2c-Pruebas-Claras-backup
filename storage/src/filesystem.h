@@ -1,6 +1,7 @@
 #ifndef FILESYSTEM_H_
 #define FILESYSTEM_H_
 #include "global.h"
+#include "operaciones_fs.h"
 
 void inicializarFilesystem();
 
@@ -10,9 +11,7 @@ void crearEstructuras();
 
 void inicializarBitmap();
 
-void crearInitialFile();
-
-void eliminarDirectorioRecursivamente(const char* path);
+void eliminarDirectorioRecursivamente(const char *path);
 
 void crearBloquesFisicos();
 
