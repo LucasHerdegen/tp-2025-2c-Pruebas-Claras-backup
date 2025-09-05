@@ -2,6 +2,7 @@
 
 t_config* config_superblock;
 RutasStorage rutas_storage;
+SuperBlock super_block;
 
 void inicializarFilesystem()
 {
@@ -10,7 +11,8 @@ void inicializarFilesystem()
         log_info(logger,"Iniciando el File System desde cero...");
 
         config_superblock = config_create("superblock.config");
-
+        super_block.block_size = config_get_int_value(config_superblock, "BLOCK_SIZE");
+        super_block.fs_size = config_get_int_value(config_superblock, "FS_SIZE");
 
         limpiarDirectorio();
 
@@ -108,7 +110,8 @@ void inicializarBitmap()
         return;
     }
 
-    int bitmap_size_bytes = (super_block.fs_size/super_block.block_size)/8;
+    
+    int bitmap_size_bytes = super_block.blocks_count/8;
 
     ftruncate(file_descriptor_bitmap,bitmap_size_bytes);
 
@@ -172,4 +175,11 @@ void eliminarDirectorioRecursivamente(const char* path)
 
     rmdir(path);
     
+}
+
+
+void crearBloquesFisicos()
+{
+
+
 }

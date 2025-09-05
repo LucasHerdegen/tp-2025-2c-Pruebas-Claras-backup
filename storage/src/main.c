@@ -2,7 +2,6 @@
 
 t_config* config_file;
 ConfigStorage config_storage;
-SuperBlock super_block; 
 t_log* logger;
 
 

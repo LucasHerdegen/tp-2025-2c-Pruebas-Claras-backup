@@ -6,7 +6,8 @@
 typedef struct 
 {
     int fs_size;
-    int block_size; 
+    int block_size;
+    int blocks_count;
 } SuperBlock;
 
 typedef struct
