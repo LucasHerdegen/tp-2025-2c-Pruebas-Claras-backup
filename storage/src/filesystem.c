@@ -18,6 +18,8 @@ void inicializarFilesystem()
 
         crearEstructuras();
 
+        crearBloquesFisicos();
+
         inicializarBitmap();
         
         crearInitialFile();
@@ -180,5 +182,25 @@ void eliminarDirectorioRecursivamente(const char* path)
 
 void crearBloquesFisicos()
 {
-    
+    log_info(logger, "Creando archivos de bloques físicos...");
+
+    int digitos_por_bloque = (super_block.blocks_count > 1) ? (int)ceil(log10(super_block.blocks_count)) : 1;
+
+    char ruta_bloque[2048];
+    for (int i = 0; i < super_block.blocks_count ; i++)
+    {
+        snprintf(ruta_bloque, sizeof(ruta_bloque),"%s/block%0*d.dat", rutas_storage.ruta_physical_blocks, digitos_por_bloque, i);
+
+        FILE* bloque_físico = fopen(ruta_bloque, "wb");
+        if (!bloque_físico)
+        {
+            log_error(logger, "No se pudo crear el archivo de bloque: %s", ruta_bloque);
+            continue;
+        }
+        
+        ftruncate(fileno(bloque_físico), super_block.block_size);
+        fclose(bloque_físico);
+    }
+
+    log_info(logger, "Archivos de bloques físicos creados correctamente.");
 }

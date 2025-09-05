@@ -11,7 +11,7 @@ static void inicializar_storage()
     if (!config_file)
     {
         printf("No se pudo crear el config (storage.config).");
-        return EXIT_FAILURE;
+        
     }
 
     config_storage.puerto_escucha = config_get_int_value(config_file, "PUERTO_ESCUCHA");
@@ -25,7 +25,7 @@ static void inicializar_storage()
     if (!logger)
     {
         printf("Ha ocurrido un error a la hora de inicializar el logger...");
-        return EXIT_FAILURE;
+        exit(EXIT_FAILURE);
     }
 }
 
