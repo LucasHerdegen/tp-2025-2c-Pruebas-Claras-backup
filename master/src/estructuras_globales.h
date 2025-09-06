@@ -56,6 +56,4 @@ extern pthread_mutex_t mutex_exec;
 extern pthread_mutex_t mutex_exit;
 extern pthread_mutex_t mutex_workers;
 
-extern sem_t grado_multiprogramacion;
-
 #endif
