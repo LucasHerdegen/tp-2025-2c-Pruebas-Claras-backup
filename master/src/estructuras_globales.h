@@ -5,12 +5,11 @@
 
 typedef struct
 {
-    char* puerto_query;
-    char* puerto_worker;
     char* algoritmo_planificacion;
     int tiempo_aging;
     t_log_level log_level;
     int grado_multiprogramacion;
+    char* puerto_escucha;
 } t_config_master;
 
 typedef enum 
@@ -25,7 +24,8 @@ typedef struct
 {
     uint32_t qid;
     Estado estado;
-    int socket;
+    int socket_escucha;
+    int socket_monitor;
     uint32_t prioridad;
     uint32_t pc;
     t_temporal* tiempo_espera;

@@ -3,8 +3,7 @@
 
 #include "estructuras_globales.h"
 #include "planificador.h"
-#include "query_handler.h"
-#include "worker_handler.h"
+#include "servidor.h"
 
 void iniciar_master();
 

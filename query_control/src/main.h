@@ -17,6 +17,6 @@ extern t_config_query config_query;
 
 void iniciar_query(char* config_file);
 
-void terminar_query(int socket, char* config_file, char* query_file);
+void terminar_query(int socket_datos, int socket_monitor, char* config_file, char* query_file);
 
 #endif

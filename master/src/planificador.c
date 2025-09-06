@@ -77,7 +77,7 @@ void* planificador_fifo()
         else
         {
             log_info(logger, "[DEBUG] No hay nadie en READY");
-            sleep(1);
+            sleep(3);
         }
     }
 
@@ -118,7 +118,7 @@ void* gestionar_ejecucion(void* arg)
     paquete_q->codigo_operacion = EJECUCION;
     agregar_a_paquete(paquete_q, &(query->pc), sizeof(uint32_t));
 
-    res = enviar_paquete(paquete_q, query->socket);
+    res = enviar_paquete(paquete_q, query->socket_escucha);
     eliminar_paquete(paquete_q);
 
     if (res < 0)
@@ -173,7 +173,7 @@ void* gestionar_ejecucion(void* arg)
             paquete = crear_paquete();
             paquete->codigo_operacion = FINALIZACION;
             agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
-            res = enviar_paquete(paquete, query->socket);
+            res = enviar_paquete(paquete, query->socket_escucha);
             eliminar_paquete(paquete);
 
             if (res < 0)
@@ -240,7 +240,7 @@ void* gestionar_ejecucion(void* arg)
             paquete->codigo_operacion = LECTURA_ARCHIVO;
             agregar_a_paquete(paquete, lectura, strlen(lectura) + 1);
 
-            res = enviar_paquete(paquete, query->socket);
+            res = enviar_paquete(paquete, query->socket_escucha);
             eliminar_paquete(paquete);
 
             if (res < 0)
@@ -324,7 +324,7 @@ void gestionar_desconexion_query(Query* query, bool notifico_a_query)
         t_paquete* paquete = crear_paquete();
         paquete->codigo_operacion = FINALIZACION;
         agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
-        enviar_paquete(paquete, query->socket);
+        enviar_paquete(paquete, query->socket_escucha);
         eliminar_paquete(paquete);
     }
 
