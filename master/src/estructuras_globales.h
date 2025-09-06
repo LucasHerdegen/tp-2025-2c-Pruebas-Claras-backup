@@ -8,7 +8,6 @@ typedef struct
     char* algoritmo_planificacion;
     int tiempo_aging;
     t_log_level log_level;
-    int grado_multiprogramacion;
     char* puerto_escucha;
 } t_config_master;
 

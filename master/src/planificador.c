@@ -206,8 +206,6 @@ void* gestionar_ejecucion(void* arg)
                 log_error(logger, "????");
 
             query->estado = EXIT;
-    
-            sem_post(&grado_multiprogramacion);
 
             log_info(logger, "## Se terminó la Query %u en el Worker %u", query->qid, worker->id);
 
@@ -367,14 +365,10 @@ void gestionar_desconexion_query(Query* query, bool notifico_a_query)
     }
 
     query->estado = EXIT;
-    
-    sem_post(&grado_multiprogramacion);
-    int grado;
-    sem_getvalue(&grado_multiprogramacion, &grado);
 
     log_error(logger,
-        "## Se desconecta un Query Control. Se finaliza la Query %u con prioridad %u. Nivel multiprogramación %d",
-        query->qid, query->prioridad, grado);
+        "## Se desconecta un Query Control. Se finaliza la Query %u con prioridad %u.",
+        query->qid, query->prioridad);
 
     liberar_query(actual);
 }

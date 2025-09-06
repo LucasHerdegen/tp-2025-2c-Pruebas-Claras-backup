@@ -66,21 +66,15 @@ void registrar_query_escucha(int socket_query)
     query->path = path;
     query->prioridad = prioridad;
 
-    sem_wait(&grado_multiprogramacion);
-
     pthread_mutex_lock(&mutex_ready);
     list_add(lista_ready, query);
     pthread_mutex_unlock(&mutex_ready);
 
-    int grado;
-    sem_getvalue(&grado_multiprogramacion, &grado);
-
     log_info(logger,
-        "## Se conecta un Query Control para ejecutar la Query %s con prioridad %u - Id asignado: %u. Nivel multiprogramación %d",
+        "## Se conecta un Query Control para ejecutar la Query %s con prioridad %u - Id asignado: %u.",
         query->path,
         query->prioridad,
-        query->qid,
-        grado
+        query->qid
     );
 }
 
