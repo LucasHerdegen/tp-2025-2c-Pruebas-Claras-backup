@@ -5,3 +5,5 @@ t_config* config;
 ConfigWorker config_worker;
 int socket_master;
 int socket_storage;
+bool hay_que_ejecutar = false;
+bool hay_interrupcion = false;
