@@ -29,4 +29,6 @@ void liberar_worker(Worker*);
 
 void desocupar_worker(Worker*);
 
+void avisar_desconexion_query(int socket_query);
+
 #endif

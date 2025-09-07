@@ -12,6 +12,7 @@
 #include <pthread.h>
 #include <semaphore.h>
 #include <errno.h>
+#include <stdatomic.h>
 
 #include <commons/log.h>
 #include <commons/collections/list.h>

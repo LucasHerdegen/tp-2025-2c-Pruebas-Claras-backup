@@ -209,7 +209,7 @@ void* gestionar_ejecucion(void* arg)
 
             log_info(logger, "## Se terminó la Query %u en el Worker %u", query->qid, worker->id);
 
-            liberar_query(actual);
+            // liberar_query(actual);
 
             break;
 
@@ -304,6 +304,7 @@ void gestionar_desconexion_worker(Worker* worker)
             worker->id, worker->query_asociada->qid, list_size(lista_workers));
         
         gestionar_desconexion_query(worker->query_asociada, true);
+        liberar_query(worker->query_asociada);
     }
     else
         log_error(logger,
@@ -315,6 +316,13 @@ void gestionar_desconexion_worker(Worker* worker)
 
 void gestionar_desconexion_query(Query* query, bool notifico_a_query)
 {
+    if (!query)
+        return;
+
+    if (!__sync_bool_compare_and_swap(&query->liberado, false, true)) 
+        return;
+    
+
     if (notifico_a_query)
     {
         char* motivo = "Desconexión Worker";
@@ -370,17 +378,24 @@ void gestionar_desconexion_query(Query* query, bool notifico_a_query)
         "## Se desconecta un Query Control. Se finaliza la Query %u con prioridad %u.",
         query->qid, query->prioridad);
 
-    liberar_query(actual);
+    // liberar_query(query);
 }
 
 void liberar_query(Query* query)
 {
-    free(query->path);
-    query->path = NULL;
-    if (query->tiempo_espera)
+    if (!query)
+        return;
+        
+    if (query->path)
+    {
+        free(query->path);
+        query->path = NULL;
+    }
+
+    if (query->tiempo_espera->status == TEMPORAL_STATUS_RUNNING)
         temporal_destroy(query->tiempo_espera);
+
     free(query);
-    query = NULL;
 }
 
 void liberar_worker(Worker* worker)
@@ -393,4 +408,15 @@ void desocupar_worker(Worker* worker)
 {
     worker->ocupado = false;
     worker->query_asociada = NULL;
+}
+
+void avisar_desconexion_query(int socket_query)
+{
+    char* motivo = "Desconexión Worker";
+
+    t_paquete* paquete = crear_paquete();
+    paquete->codigo_operacion = FINALIZACION;
+    agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
+    enviar_paquete(paquete, socket_query);
+    eliminar_paquete(paquete);
 }
