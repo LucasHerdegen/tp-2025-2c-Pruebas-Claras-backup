@@ -9,8 +9,8 @@ typedef struct
     char* puerto_master;
     char* ip_storage;
     char* puerto_storage;
-    char* tam_memoria;
-    char* retardo_memoria;
+    int tam_memoria;
+    int retardo_memoria;
     char* algoritmo_reemplazo;
     char* path_scripts;
     t_log_level level;
@@ -28,4 +28,12 @@ typedef enum
     DELETE_FILE,
     END_FILE
 } Instruciones;
+
+extern t_log* logger;
+extern t_config* config;
+extern ConfigWorker config_worker;
+extern int socket_master;
+extern int socket_storage;
+
+
 #endif

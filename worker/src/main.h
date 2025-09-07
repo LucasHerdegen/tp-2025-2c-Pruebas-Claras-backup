@@ -5,4 +5,6 @@
 
 void iniciar_worker(char* config_file);
 
+void iniciar_conexiones(uint32_t id);
+
 #endif
