@@ -15,6 +15,14 @@ int main(int argc, char* argv[])
 
     iniciar_conexiones(id);
 
+    tam_pagina = pedir_tam_bloque(id);
+
+    if (tam_pagina == 0)
+    {
+        log_error(logger, "No se recibio el tamaño del bloque");
+    }
+    
+
     while (true)
     {
         int cod_op = recibir_operacion(socket_master);
@@ -80,6 +88,16 @@ void iniciar_worker(char* config_file)
 
 void iniciar_conexiones(uint32_t id)
 {
+    socket_storage = crear_conexion(config_worker.ip_storage, config_worker.puerto_storage);
+
+    if (socket_storage == -1 && false)
+    {
+        log_error(logger, "No se pudo establecer la conexión con Storage... Terminando.");
+        exit(EXIT_FAILURE);
+    }
+
+    log_info(logger, "## Conexiones establecidas correctamente!");
+
     socket_master = crear_conexion(config_worker.ip_master, config_worker.puerto_master);
 
     t_paquete* paquete = crear_paquete();
@@ -94,14 +112,28 @@ void iniciar_conexiones(uint32_t id)
         log_error(logger, "No se pudo establecer la conexión con Master... Terminando.");
         exit(EXIT_FAILURE);
     }
+}
 
-    socket_storage = crear_conexion(config_worker.ip_storage, config_worker.puerto_storage);
+int pedir_tam_bloque(uint32_t id){
+    int tam_bloque = 0;
 
-    if (socket_storage == -1 && false)
+    t_paquete* paquete = crear_paquete();
+    paquete->codigo_operacion = PEDIR_TAM_BLOQUE;
+    agregar_a_paquete(paquete, &id, sizeof(uint32_t));
+
+    enviar_paquete(paquete, socket_master); //PREGUNTAR
+    eliminar_paquete(paquete);
+
+    int cod_op = recibir_operacion(socket_storage);
+
+    if (cod_op == RECIBIR_TAM_BLOQUE)
     {
-        log_error(logger, "No se pudo establecer la conexión con Storage... Terminando.");
-        exit(EXIT_FAILURE);
-    }
+        t_list* storage_info = recibir_paquete(socket_master);
 
-    log_info(logger, "## Conexiones establecidas correctamente!");
+        tam_bloque = *(int*)list_get(storage_info, 1); //preguntar
+
+        list_destroy_and_destroy_elements(storage_info, free);
+    }
+    
+    return tam_bloque;
 }

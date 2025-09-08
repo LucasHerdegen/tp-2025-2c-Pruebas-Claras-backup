@@ -8,6 +8,7 @@ void iniciar_worker(char* config_file);
 
 void iniciar_conexiones(uint32_t id);
 
+int pedir_tam_bloque(uint32_t id);
 
 
 #endif
