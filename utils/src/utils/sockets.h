@@ -44,6 +44,12 @@ typedef enum
 	EJECUCION
 } op_code_master_query;
 
+typedef enum 
+{
+	PEDIR_TAM_BLOQUE,
+	RECIBIR_TAM_BLOQUE
+} op_code_worker_storage;
+
 typedef struct
 {
 	int socket;
