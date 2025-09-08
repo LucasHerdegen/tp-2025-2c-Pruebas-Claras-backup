@@ -17,12 +17,6 @@ int main(int argc, char* argv[])
 
     tam_pagina = pedir_tam_bloque(id);
 
-    if (tam_pagina == 0)
-    {
-        log_error(logger, "No se recibio el tamaño del bloque");
-    }
-    
-
     while (true)
     {
         int cod_op = recibir_operacion(socket_master);
@@ -41,6 +35,11 @@ int main(int argc, char* argv[])
                     qid, path);
             
             manejar_ejecucion(path, qid, pc);
+        }
+        else if (cod_op == -1)
+        {
+            log_error(logger, "## Se desconectó Master... Terminando.");
+            exit(EXIT_FAILURE);
         }
     }
 
@@ -96,8 +95,6 @@ void iniciar_conexiones(uint32_t id)
         exit(EXIT_FAILURE);
     }
 
-    log_info(logger, "## Conexiones establecidas correctamente!");
-
     socket_master = crear_conexion(config_worker.ip_master, config_worker.puerto_master);
 
     t_paquete* paquete = crear_paquete();
@@ -112,28 +109,34 @@ void iniciar_conexiones(uint32_t id)
         log_error(logger, "No se pudo establecer la conexión con Master... Terminando.");
         exit(EXIT_FAILURE);
     }
+
+    log_info(logger, "## Conexiones establecidas correctamente!");
 }
 
-int pedir_tam_bloque(uint32_t id){
-    int tam_bloque = 0;
+uint32_t pedir_tam_bloque(uint32_t id)
+{
+    uint32_t tam_bloque;
 
     t_paquete* paquete = crear_paquete();
     paquete->codigo_operacion = PEDIR_TAM_BLOQUE;
     agregar_a_paquete(paquete, &id, sizeof(uint32_t));
 
-    enviar_paquete(paquete, socket_master); //PREGUNTAR
+    enviar_paquete(paquete, socket_master);
     eliminar_paquete(paquete);
 
     int cod_op = recibir_operacion(socket_storage);
 
-    if (cod_op == RECIBIR_TAM_BLOQUE)
+    if (cod_op != RECIBIR_TAM_BLOQUE)
     {
-        t_list* storage_info = recibir_paquete(socket_master);
-
-        tam_bloque = *(int*)list_get(storage_info, 1); //preguntar
-
-        list_destroy_and_destroy_elements(storage_info, free);
+        log_error(logger, "No se recibio el tamaño de bloque... Terminando.");
+        exit(EXIT_FAILURE);
     }
+
+    t_list* storage_info = recibir_paquete(socket_master);
+
+    tam_bloque = *(uint32_t*)list_get(storage_info, 0); //preguntar
+
+    list_destroy_and_destroy_elements(storage_info, free);
     
     return tam_bloque;
 }

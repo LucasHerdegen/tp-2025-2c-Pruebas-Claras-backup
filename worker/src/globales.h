@@ -21,7 +21,7 @@ extern t_config* config;
 extern ConfigWorker config_worker;
 extern int socket_master;
 extern int socket_storage;
-extern int tam_pagina;
+extern uint32_t tam_pagina;
 extern bool hay_que_ejecutar;
 extern bool hay_interrupcion;
 
