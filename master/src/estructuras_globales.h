@@ -42,7 +42,8 @@ typedef struct
 typedef struct 
 {
     bool ocupado;
-    int socket;
+    int socket_escucha;
+    int socket_interrupt;
     uint32_t id;
     Query* query_asociada;
 } Worker;
@@ -63,5 +64,6 @@ extern pthread_mutex_t mutex_exit;
 extern pthread_mutex_t mutex_workers;
 
 Query* buscar_query_por_qid(uint32_t qid);
+Worker* buscar_worker_por_id(uint32_t id);
 
 #endif

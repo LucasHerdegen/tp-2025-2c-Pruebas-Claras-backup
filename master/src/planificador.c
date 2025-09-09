@@ -136,7 +136,7 @@ void* gestionar_ejecucion(void* arg)
     agregar_a_paquete(paquetex, &(query->qid), sizeof(uint32_t));
     agregar_a_paquete(paquetex, &(query->pc), sizeof(uint32_t));
 
-    res = enviar_paquete(paquetex, worker->socket);
+    res = enviar_paquete(paquetex, worker->socket_escucha);
     eliminar_paquete(paquetex);
 
     if (res < 0)
@@ -160,7 +160,7 @@ void* gestionar_ejecucion(void* arg)
 
     while (!hay_que_finalizar)
     {
-        int mensaje_worker = recibir_operacion(worker->socket);
+        int mensaje_worker = recibir_operacion(worker->socket_escucha);
 
         switch (mensaje_worker)
         {
@@ -215,7 +215,7 @@ void* gestionar_ejecucion(void* arg)
 
             case LECTURA_QUERY:
 
-            t_list* worker_data = recibir_paquete(worker->socket);
+            t_list* worker_data = recibir_paquete(worker->socket_escucha);
 
             if (!worker_data)
             {

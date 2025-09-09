@@ -19,7 +19,8 @@ typedef struct
 extern t_log* logger;
 extern t_config* config;
 extern ConfigWorker config_worker;
-extern int socket_master;
+extern int socket_master_escucha;
+extern int socket_master_interrupt;
 extern int socket_storage;
 extern uint32_t tam_pagina;
 extern bool hay_que_ejecutar;

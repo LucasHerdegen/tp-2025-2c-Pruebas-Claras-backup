@@ -20,9 +20,13 @@ Query* buscar_query_por_qid(uint32_t qid)
     Query* actual = NULL;
 
     pthread_mutex_lock(&mutex_ready);
-    for (int i = 0; i < list_size(lista_ready); i++) {
+
+    for (int i = 0; i < list_size(lista_ready); i++)
+    {
         actual = list_get(lista_ready, i);
-        if (actual && actual->qid == qid) {
+
+        if (actual && actual->qid == qid)
+        {
             pthread_mutex_unlock(&mutex_ready);
             return actual;
         }
@@ -30,24 +34,57 @@ Query* buscar_query_por_qid(uint32_t qid)
     pthread_mutex_unlock(&mutex_ready);
 
     pthread_mutex_lock(&mutex_exec);
-    for (int i = 0; i < list_size(lista_exec); i++) {
+
+    for (int i = 0; i < list_size(lista_exec); i++)
+    {
         actual = list_get(lista_exec, i);
-        if (actual && actual->qid == qid) {
+
+        if (actual && actual->qid == qid)
+        {
             pthread_mutex_unlock(&mutex_exec);
             return actual;
         }
     }
+
     pthread_mutex_unlock(&mutex_exec);
 
     pthread_mutex_lock(&mutex_exit);
-    for (int i = 0; i < list_size(lista_exit); i++) {
+
+    for (int i = 0; i < list_size(lista_exit); i++)
+    {
         actual = list_get(lista_exit, i);
-        if (actual && actual->qid == qid) {
+
+        if (actual && actual->qid == qid)
+        {
             pthread_mutex_unlock(&mutex_exit);
             return actual;
         }
     }
+
     pthread_mutex_unlock(&mutex_exit);
+
+    return NULL;
+}
+
+
+Worker* buscar_worker_por_id(uint32_t id)
+{
+    Worker* actual = NULL;
+
+    pthread_mutex_lock(&mutex_workers);
+
+    for (int i = 0; i < list_size(lista_workers); i++)
+    {
+        actual = list_get(lista_workers, i);
+
+        if (actual && actual->id == id)
+        {
+            pthread_mutex_unlock(&mutex_workers);
+            return actual;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_workers);
 
     return NULL;
 }

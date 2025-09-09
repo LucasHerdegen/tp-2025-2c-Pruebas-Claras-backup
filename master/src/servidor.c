@@ -35,8 +35,11 @@ void* servidor_qw()
             case HANDSHAKE_MASTER_QUERY_MONITOR:
                 registrar_query_monitor(socket_cliente);
                 break;
-            case HANDSHAKE_MASTER_WORKER:
-                registrar_worker(socket_cliente);
+            case HANDSHAKE_MASTER_WORKER_ESCUCHA:
+                registrar_worker_escucha(socket_cliente);
+                break;
+            case HANDSHAKE_MASTER_WORKER_INTERRUPT:
+                registrar_worker_interrupt(socket_cliente);
                 break;
             default:
                 log_warning(logger, "Handshake desconocido");
@@ -153,7 +156,7 @@ void* monitorear_conexion_query(void* arg)
 }
 
 
-void registrar_worker(int socket_worker)
+void registrar_worker_escucha(int socket_worker)
 {
     t_list* worker_data = recibir_paquete(socket_worker);
     uint32_t worker_id = *(uint32_t*)list_get(worker_data, 0);
@@ -163,13 +166,37 @@ void registrar_worker(int socket_worker)
     Worker* worker = malloc(sizeof(Worker));
     worker->query_asociada = NULL;
     worker->ocupado = false;
-    worker->socket = socket_worker;
+    worker->socket_escucha = socket_worker;
     worker->id = worker_id;
 
     pthread_mutex_lock(&mutex_workers);
     list_add(lista_workers, worker);
-    int cantidad_workers = list_size(lista_workers);
+    int cantidad = list_size(lista_workers);
     pthread_mutex_unlock(&mutex_workers);
 
-    log_info(logger, "## Se conecta el Worker %u - Cantidad total de Workers: %d", worker->id, cantidad_workers);
+    log_info(logger,
+        "## Se conecta el Worker %u via escucha - Cantidad total de Workers: %d", worker->id, cantidad);
+}
+
+void registrar_worker_interrupt(int socket_worker_interrupt)
+{
+    t_list* worker_data = recibir_paquete(socket_worker_interrupt);
+    uint32_t worker_id = *(uint32_t*)list_get(worker_data, 0);
+
+    Worker* worker = buscar_worker_por_id(worker_id);
+
+    if (!worker)
+    {
+        log_error(logger, "No se encontró Worker para registrar su interrupt...");
+        return;
+    }
+
+    worker->socket_interrupt = socket_worker_interrupt;
+
+    pthread_mutex_lock(&mutex_workers);
+    int cantidad = list_size(lista_workers);
+    pthread_mutex_unlock(&mutex_workers);
+
+    log_info(logger,
+        "## Se conecta el Worker %u via interrupt - Cantidad total de Workers: %d", worker->id, cantidad);
 }

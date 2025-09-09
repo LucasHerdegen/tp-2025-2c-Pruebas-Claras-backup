@@ -29,10 +29,12 @@ typedef enum
 
 typedef enum 
 {
-	HANDSHAKE_MASTER_WORKER = 40,
+	HANDSHAKE_MASTER_WORKER_ESCUCHA = 40,
+	HANDSHAKE_MASTER_WORKER_INTERRUPT,
 	LECTURA_QUERY,
 	FINALIZACION_QUERY,
-	EJECUCION_QUERY
+	EJECUCION_QUERY,
+	DESALOJO_QUERY
 } op_code_master_worker;
 
 typedef enum 
@@ -46,7 +48,7 @@ typedef enum
 
 typedef enum 
 {
-	PEDIR_TAM_BLOQUE,
+	PEDIR_TAM_BLOQUE = 20,
 	RECIBIR_TAM_BLOQUE
 } op_code_worker_storage;
 

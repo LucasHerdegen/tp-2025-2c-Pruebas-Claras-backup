@@ -14,7 +14,9 @@ void registrar_query_monitor(int socket_monitor);
 
 void* monitorear_conexion_query(void* arg);
 
-void registrar_worker(int socket_worker);
+void registrar_worker_escucha(int socket_worker);
+
+void registrar_worker_interrupt(int socket_worker);
 
 
 #endif
