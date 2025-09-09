@@ -69,6 +69,7 @@ void registrar_query_escucha(int socket_query)
     query->path = path;
     query->prioridad = prioridad;
     query->liberado = false;
+    query->pc = 0;
 
     pthread_mutex_lock(&mutex_ready);
     list_add(lista_ready, query);

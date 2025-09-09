@@ -321,7 +321,32 @@ void gestionar_desconexion_query(Query* query, bool notifico_a_query)
 
     if (!__sync_bool_compare_and_swap(&query->liberado, false, true)) 
         return;
+
+    bool encontrado = false;
     
+    pthread_mutex_lock(&mutex_workers);
+
+    Worker* worker_actual = NULL;
+
+    for (int i = 0; i < list_size(lista_workers) && !encontrado; i++)
+    {
+        worker_actual = list_get(lista_workers, i);
+
+        if (query->qid == worker_actual->query_asociada->qid)
+        {
+            encontrado = true;
+
+            t_paquete* paquete = crear_paquete();
+            paquete->codigo_operacion = DESALOJO_QUERY;
+            agregar_a_paquete(paquete, &(query->qid), sizeof(uint32_t));
+            enviar_paquete(paquete, worker_actual->socket_interrupt);
+            eliminar_paquete(paquete);
+
+            worker_actual->ocupado = false;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_workers);
 
     if (notifico_a_query)
     {
@@ -334,7 +359,7 @@ void gestionar_desconexion_query(Query* query, bool notifico_a_query)
         eliminar_paquete(paquete);
     }
 
-    bool encontrado = false;
+    encontrado = false;
     Query* actual = NULL;
 
     pthread_mutex_lock(&mutex_ready);
