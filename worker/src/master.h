@@ -1,5 +1,5 @@
-#ifndef EJECUCION_H_
-#define EJECUCION_H_
+#ifndef MASTER_H_
+#define MASTER_H_
 
 #include "globales.h"
 
@@ -21,14 +21,20 @@ typedef struct
     /* data */
 } Instruccion;
 
-
-void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc);
-
 char* fetchear_proxima_instruccion(char* path, uint32_t pc);
 
 Instruccion decode(char*);
 
 void execute(Instruccion);
+
+void iniciar_interrupt();
+
+void* registrar_interrupciones();
+
+void manejar_master();
+
+void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc);
+
 
 
 #endif

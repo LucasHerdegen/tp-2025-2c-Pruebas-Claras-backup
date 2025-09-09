@@ -2,7 +2,7 @@
 #define MAIN_H_
 
 #include "globales.h"
-#include "ejecucion.h"
+#include "master.h"
 
 void iniciar_worker(char* config_file);
 

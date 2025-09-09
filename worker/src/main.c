@@ -16,32 +16,12 @@ int main(int argc, char* argv[])
     iniciar_conexiones(id);
 
     // tam_pagina = pedir_tam_bloque(id);
+    
+    iniciar_interrupt();
 
-    while (true)
-    {
-        int cod_op = recibir_operacion(socket_master_escucha);
+    manejar_master();
 
-        if (cod_op == EJECUCION_QUERY)
-        {
-            t_list* master_data = recibir_paquete(socket_master_escucha);
-
-            char* path = strdup((char*)list_get(master_data, 0));
-            uint32_t qid = *(uint32_t*)list_get(master_data, 1);
-            uint32_t pc = *(uint32_t*)list_get(master_data, 2);
-
-            list_destroy_and_destroy_elements(master_data, free);
-
-            log_info(logger, "## Query %u: Se recibe la Query. El path de operaciones es: %s",
-                    qid, path);
-            
-            manejar_ejecucion(path, qid, pc);
-        }
-        else if (cod_op == -1)
-        {
-            log_error(logger, "## Se desconectó Master... Terminando.");
-            exit(EXIT_FAILURE);
-        }
-    }
+    while (true) sleep(10);
 
     return 0;
 }

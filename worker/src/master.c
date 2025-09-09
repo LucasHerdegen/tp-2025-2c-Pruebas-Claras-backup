@@ -1,0 +1,105 @@
+#include "master.h"
+
+void iniciar_interrupt()
+{
+    pthread_t hilo_interrupt;
+    int res = pthread_create(&hilo_interrupt, NULL, registrar_interrupciones, NULL);
+
+    if (res != 0)
+    {
+        log_error(logger, "Error al crear el hilo interrupt");
+        exit(EXIT_FAILURE);
+    }
+
+    pthread_detach(hilo_interrupt);
+}
+
+void* registrar_interrupciones()
+{
+    int cod_op;
+    t_list* master_data;
+
+    while (true)
+    {
+        cod_op = recibir_operacion(socket_master_interrupt);
+
+        switch (cod_op)
+        {
+            case DESALOJO_QUERY:
+                hay_interrupcion = true;
+                master_data = recibir_paquete(socket_master_interrupt);
+                uint32_t qid = *(uint32_t*)list_get(master_data, 0);
+                log_info(logger, "## Query %u: Desalojada por pedido del Master", qid);
+                break;
+            case -1:
+                log_error(logger, "Master se desconectó... Terminando Worker.");
+                exit(EXIT_FAILURE);
+                break;
+            default:
+                log_warning(logger, "????");
+                break;
+        }
+    }
+}
+
+void manejar_master()
+{
+    while (true)
+    {
+        int cod_op = recibir_operacion(socket_master_escucha);
+
+        if (cod_op == EJECUCION_QUERY)
+        {
+            t_list* master_data = recibir_paquete(socket_master_escucha);
+
+            char* path = strdup((char*)list_get(master_data, 0));
+            uint32_t qid = *(uint32_t*)list_get(master_data, 1);
+            uint32_t pc = *(uint32_t*)list_get(master_data, 2);
+
+            list_destroy_and_destroy_elements(master_data, free);
+
+            log_info(logger, "## Query %u: Se recibe la Query. El path de operaciones es: %s",
+                    qid, path);
+            
+            manejar_ejecucion(path, qid, pc);
+        }
+        else if (cod_op == -1)
+        {
+            log_error(logger, "## Se desconectó Master... Terminando.");
+            exit(EXIT_FAILURE);
+        }
+    }
+}
+
+void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
+{
+    while (hay_que_ejecutar)
+    {
+        // char* instruccion_cadena = fetchear_proxima_instruccion(path, pc);
+
+        // Instruccion instruccion = decode(instruccion_cadena);
+
+        // execute(instruccion);
+
+        if (hay_interrupcion)
+        {
+            hay_que_ejecutar = false;
+        }
+    }
+
+}
+
+char* fetchear_proxima_instruccion(char* path, uint32_t pc)
+{
+    return "HOLA";
+}
+
+Instruccion decode(char*)
+{
+
+}
+
+void execute(Instruccion)
+{
+    
+}
