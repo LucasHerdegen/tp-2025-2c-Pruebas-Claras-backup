@@ -1,51 +1,74 @@
 #include "main.h"
 
-t_config *config_file;
 ConfigStorage config_storage;
 t_log *logger;
 
-pthread_mutex_t mutex_filesystem_ops;
-pthread_mutex_t mutex_workers;
+pthread_mutex_t mutex_filesystem_ops = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
 
 t_list *lista_workers;
 
-static void inicializar_storage()
+
+
+int main(int argc, char *argv[])
 {
-    config_file = config_create("storage.config");
+    t_config* config_file = config_create("storage.config"); 
+    
     if (!config_file)
     {
-        printf("No se pudo crear el config (storage.config).");
+        printf("No se pudo abrir el archivo storage.config");
+        return EXIT_FAILURE;
     }
 
-    config_storage.puerto_escucha = config_get_int_value(config_file, "PUERTO_ESCUCHA");
-    config_storage.fresh_start = strcmp(config_get_string_value(config_file, "FRESH_START"), "TRUE") == 0;
-    config_storage.punto_montaje = config_get_string_value(config_file, "PUNTO_MONTAJE");
-    config_storage.retardo_operaciones = config_get_int_value(config_file, "RETARDO_OPERACION");
-    config_storage.retardo_acceso_a_bloque = config_get_int_value(config_file, "RETARDO_ACCESO_BLOQUE");
-    config_storage.log_level = log_level_from_string(config_get_string_value(config_file, "LOG_LEVEL"));
-
-    pthread_mutex_init(&mutex_filesystem_ops, NULL);
-    pthread_mutex_init(&mutex_workers, NULL);
-    lista_workers = list_create();
+    inicializar_config(
+                    config_get_int_value(config_file, "PUERTO_ESCUCHA"), 
+                    strcmp(config_get_string_value(config_file, "FRESH_START"), "TRUE") == 0,
+                    config_get_string_value(config_file, "PUNTO_MONTAJE"),
+                    config_get_int_value(config_file, "RETARDO_OPERACION"),
+                    config_get_int_value(config_file, "RETARDO_ACCESO_BLOQUE"), 
+                    log_level_from_string(config_get_string_value(config_file, "LOG_LEVEL"))
+                );
+    
+    config_destroy(config_file);
 
     logger = log_create("storage.log", "STORAGE", true, config_storage.log_level);
     if (!logger)
     {
         printf("Ha ocurrido un error a la hora de inicializar el logger...");
-        exit(EXIT_FAILURE);
+        return EXIT_FAILURE; 
     }
-}
 
-int main(int argc, char *argv[])
-{
-    inicializar_storage();
+    lista_workers = list_create();
+
     inicializar_filesystem();
+
 
     pthread_mutex_destroy(&mutex_filesystem_ops);
     pthread_mutex_destroy(&mutex_workers);
+    
     list_destroy(lista_workers);
-    config_destroy(config_file);
+    destruir_config(); 
     log_destroy(logger);
-
+    
     return 0;
+}
+
+
+
+static void inicializar_config(int puerto_escucha, bool fresh_start, char* punto_montaje, int retardo_operaciones, int retardo_acceso_bloque, t_log_level log_level)
+{
+    config_storage.puerto_escucha = puerto_escucha;
+    config_storage.fresh_start = fresh_start;
+
+    config_storage.punto_montaje = malloc(strlen(punto_montaje));
+    strcpy(config_storage.punto_montaje, punto_montaje);
+    
+    config_storage.retardo_operaciones = retardo_operaciones;
+    config_storage.retardo_acceso_a_bloque = retardo_acceso_bloque;
+    config_storage.log_level = log_level; 
+}
+
+static void destruir_config()
+{
+    free(config_storage.punto_montaje); 
 }
