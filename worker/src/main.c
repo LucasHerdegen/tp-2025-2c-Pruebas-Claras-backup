@@ -69,8 +69,18 @@ void iniciar_worker(char* config_file)
 
 void iniciar_conexiones(uint32_t id)
 {
+    t_paquete* paquete;
+    int res;
+/*
     socket_storage = crear_conexion(config_worker.ip_storage, config_worker.puerto_storage);
 
+    paquete = crear_paquete();
+    paquete->codigo_operacion = HANDSHAKE_WORKER_STORAGE;
+    agregar_a_paquete(paquete, &id, sizeof(uint32_t));
+
+    res = enviar_paquete(paquete, socket_master_escucha);
+    eliminar_paquete(paquete);
+*/
     if (socket_storage == -1 && false)
     {
         log_error(logger, "No se pudo establecer la conexión con Storage... Terminando.");
@@ -81,11 +91,11 @@ void iniciar_conexiones(uint32_t id)
 
     socket_master_escucha = crear_conexion(config_worker.ip_master, config_worker.puerto_master);
 
-    t_paquete* paquete = crear_paquete();
+    paquete = crear_paquete();
     paquete->codigo_operacion = HANDSHAKE_MASTER_WORKER_ESCUCHA;
     agregar_a_paquete(paquete, &id, sizeof(uint32_t));
 
-    int res = enviar_paquete(paquete, socket_master_escucha);
+    res = enviar_paquete(paquete, socket_master_escucha);
     eliminar_paquete(paquete);
 
     if (socket_master_escucha == -1 || res < 0)
@@ -116,28 +126,29 @@ void iniciar_conexiones(uint32_t id)
 
 uint32_t pedir_tam_bloque(uint32_t id)
 {
-    uint32_t tam_bloque;
+    // uint32_t tam_bloque;
 
-    t_paquete* paquete = crear_paquete();
-    paquete->codigo_operacion = PEDIR_TAM_BLOQUE;
-    agregar_a_paquete(paquete, &id, sizeof(uint32_t));
+    // t_paquete* paquete = crear_paquete();
+    // paquete->codigo_operacion = PEDIR_TAM_BLOQUE;
+    // agregar_a_paquete(paquete, &id, sizeof(uint32_t));
 
-    enviar_paquete(paquete, socket_master_escucha);
-    eliminar_paquete(paquete);
+    // enviar_paquete(paquete, socket_master_escucha);
+    // eliminar_paquete(paquete);
 
-    int cod_op = recibir_operacion(socket_storage);
+    // int cod_op = recibir_operacion(socket_storage);
 
-    if (cod_op != RECIBIR_TAM_BLOQUE)
-    {
-        log_error(logger, "No se recibio el tamaño de bloque... Terminando.");
-        exit(EXIT_FAILURE);
-    }
+    // if (cod_op != RECIBIR_TAM_BLOQUE)
+    // {
+    //     log_error(logger, "No se recibio el tamaño de bloque... Terminando.");
+    //     exit(EXIT_FAILURE);
+    // }
 
-    t_list* storage_info = recibir_paquete(socket_master_escucha);
+    // t_list* storage_info = recibir_paquete(socket_master_escucha);
 
-    tam_bloque = *(uint32_t*)list_get(storage_info, 0); //preguntar
+    // tam_bloque = *(uint32_t*)list_get(storage_info, 0); //preguntar
 
-    list_destroy_and_destroy_elements(storage_info, free);
+    // list_destroy_and_destroy_elements(storage_info, free);
     
-    return tam_bloque;
+    // return tam_bloque;
+    return 1;
 }

@@ -48,8 +48,8 @@ typedef enum
 
 typedef enum 
 {
-	PEDIR_TAM_BLOQUE = 20,
-	RECIBIR_TAM_BLOQUE
+	HANDSHAKE_WORKER_STORAGE = 20,
+	TAM_BLOQUE
 } op_code_worker_storage;
 
 typedef struct
