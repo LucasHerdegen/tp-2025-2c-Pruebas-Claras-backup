@@ -18,7 +18,14 @@ typedef enum
 
 typedef struct
 {
-    /* data */
+    TipoInstruccion tipo_instruccion;
+    char* archivo;
+    char* tag;
+    uint32_t tamanio;
+    uint32_t dir_base;
+    char* contenido;
+    char* archivo_destino;
+    char* tag_destino;
 } Instruccion;
 
 char* fetchear_proxima_instruccion(char* path, uint32_t pc);
@@ -35,6 +42,12 @@ void manejar_master();
 
 void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc);
 
+char* format_path(char *path, char *file_name);
 
+Instruccion inicializar_intruccion();
+
+TipoInstruccion convert_string_to_tipoInstruccion(char* cadena);
+
+char** parsear_cadena(const char* cadena, const char* delimitador, int* cantidad_tokens);
 
 #endif

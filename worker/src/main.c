@@ -14,8 +14,6 @@ int main(int argc, char* argv[])
     iniciar_worker(config_file);
 
     iniciar_conexiones(id);
-
-    // tam_pagina = pedir_tam_bloque(id);
     
     iniciar_interrupt();
 
@@ -80,6 +78,19 @@ void iniciar_conexiones(uint32_t id)
 
     res = enviar_paquete(paquete, socket_master_escucha);
     eliminar_paquete(paquete);
+    int cod_op = recibir_operacion(socket_storage);
+
+    if (cod_op != TAM_BLOQUE)
+    {
+        log_error(logger, "No se recibio el tamanio de bloque... Terminando.");
+        exit(EXIT_FAILURE);
+    }
+
+    t_list* storage_info = recibir_paquete(socket_master_escucha);
+
+    tam_pagina = *(uint32_t*)list_get(storage_info, 0);
+
+    list_destroy_and_destroy_elements(storage_info, free);
 */
     if (socket_storage == -1 && false)
     {
@@ -122,33 +133,4 @@ void iniciar_conexiones(uint32_t id)
     }
 
     log_info(logger, "## Conexion con Master via interrupt establecida correctamente!");
-}
-
-uint32_t pedir_tam_bloque(uint32_t id)
-{
-    // uint32_t tam_bloque;
-
-    // t_paquete* paquete = crear_paquete();
-    // paquete->codigo_operacion = PEDIR_TAM_BLOQUE;
-    // agregar_a_paquete(paquete, &id, sizeof(uint32_t));
-
-    // enviar_paquete(paquete, socket_master_escucha);
-    // eliminar_paquete(paquete);
-
-    // int cod_op = recibir_operacion(socket_storage);
-
-    // if (cod_op != RECIBIR_TAM_BLOQUE)
-    // {
-    //     log_error(logger, "No se recibio el tamaño de bloque... Terminando.");
-    //     exit(EXIT_FAILURE);
-    // }
-
-    // t_list* storage_info = recibir_paquete(socket_master_escucha);
-
-    // tam_bloque = *(uint32_t*)list_get(storage_info, 0); //preguntar
-
-    // list_destroy_and_destroy_elements(storage_info, free);
-    
-    // return tam_bloque;
-    return 1;
 }
