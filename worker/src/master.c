@@ -83,7 +83,7 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
 
         Instruccion instruccion = decode(instruccion_cadena);
 
-        // execute(instruccion);
+        execute(instruccion);
 
         if (hay_interrupcion)
         {
@@ -92,6 +92,12 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
 
         pc++;
     }
+
+    t_paquete* paquete = crear_paquete();
+    paquete->codigo_operacion = FINALIZACION_QUERY;
+    agregar_a_paquete(paquete, path, strlen(path) + 1);
+    enviar_paquete(paquete, socket_master_escucha);
+    eliminar_paquete(paquete);
 }
 
 char* fetchear_proxima_instruccion(char* path, uint32_t pc)
@@ -130,7 +136,84 @@ Instruccion decode(char* linea)
     int cant_tokens;
     char** tokens = parsear_cadena(linea, " ", &cant_tokens);
     inst.tipo_instruccion = convert_string_to_tipoInstruccion(tokens[0]);
+    char** file_tag = NULL;
+    char** file_tag_destino = NULL;
 
+    switch (inst.tipo_instruccion)
+    {
+        case CREATE_FILE:
+            file_tag = parsear_cadena(tokens[1], ":", NULL);
+            inst.archivo = strdup(file_tag[0]);
+            inst.tag = strdup(file_tag[1]);
+            break;
+
+        case TRUNCATE_FILE:
+            file_tag = parsear_cadena(tokens[1], ":", NULL);
+            inst.archivo = strdup(file_tag[0]);
+            inst.tag = strdup(file_tag[1]);
+            inst.tamanio = (uint32_t)atoi(tokens[2]);
+            break;
+
+        case WRITE_FILE:
+            file_tag = parsear_cadena(tokens[1], ":", NULL);
+            inst.archivo = strdup(file_tag[0]);
+            inst.tag = strdup(file_tag[1]);
+            inst.dir_base = (uint32_t)atoi(tokens[2]);
+            inst.contenido = strdup(tokens[3]);
+            break;
+
+        case READ_FILE:
+            file_tag = parsear_cadena(tokens[1], ":", NULL);
+            inst.archivo = strdup(file_tag[0]);
+            inst.tag = strdup(file_tag[1]);
+            inst.dir_base = (uint32_t)atoi(tokens[2]);
+            inst.tamanio = (uint32_t)atoi(tokens[3]);
+            break;
+
+        case TAG_FILE:
+            file_tag = parsear_cadena(tokens[1], ":", NULL);
+            inst.archivo = strdup(file_tag[0]);
+            inst.tag = strdup(file_tag[1]);
+            file_tag_destino = parsear_cadena(tokens[2], ":", NULL);
+            inst.archivo_destino = strdup(file_tag_destino[0]);
+            inst.tag_destino = strdup(file_tag_destino[1]);
+            break;
+
+        case COMMIT_FILE:
+            file_tag = parsear_cadena(tokens[1], ":", NULL);
+            inst.archivo = strdup(file_tag[0]);
+            inst.tag = strdup(file_tag[1]);
+            break;
+
+        case FLUSH_FILE:
+            file_tag = parsear_cadena(tokens[1], ":", NULL);
+            inst.archivo = strdup(file_tag[0]);
+            inst.tag = strdup(file_tag[1]);
+            break;
+
+        case DELETE_FILE:
+            file_tag = parsear_cadena(tokens[1], ":", NULL);
+            inst.archivo = strdup(file_tag[0]);
+            inst.tag = strdup(file_tag[1]);
+            break;
+
+        case END_FILE:
+            break;
+
+        default:
+            log_info(logger, "Default");
+            break; 
+    }
+
+    liberar_tokens(tokens);
+    liberar_tokens(file_tag);
+    liberar_tokens(file_tag_destino);
+
+    return inst;
+}
+
+void execute(Instruccion inst)
+{
     switch (inst.tipo_instruccion)
     {
         case CREATE_FILE:
@@ -167,19 +250,13 @@ Instruccion decode(char* linea)
 
         case END_FILE:
             log_info(logger, "End");
+            hay_que_ejecutar = false;
             break;
 
         default:
             log_info(logger, "Default");
             break; 
     }
-
-    return inst;
-}
-
-void execute(Instruccion)
-{
-    
 }
 
 char* format_path(char *path, char *file_name)
@@ -283,4 +360,15 @@ char** parsear_cadena(const char* cadena, const char* delimitador, int* cantidad
     free(copia);
     
     return resultado;
+}
+
+void liberar_tokens(char** tokens)
+{
+    if (!tokens)
+        return;
+
+    for (int i = 0; tokens[i] != NULL; i++)
+        free(tokens[i]);
+    
+    free(tokens);
 }

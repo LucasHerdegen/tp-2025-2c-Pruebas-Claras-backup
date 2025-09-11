@@ -50,4 +50,6 @@ TipoInstruccion convert_string_to_tipoInstruccion(char* cadena);
 
 char** parsear_cadena(const char* cadena, const char* delimitador, int* cantidad_tokens);
 
+void liberar_tokens(char** tokens);
+
 #endif

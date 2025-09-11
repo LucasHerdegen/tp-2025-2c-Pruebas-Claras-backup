@@ -157,6 +157,7 @@ void* gestionar_ejecucion(void* arg)
 
     bool hay_que_finalizar = false;
     t_paquete* paquete = NULL;
+    t_list* worker_data = NULL;
 
     while (!hay_que_finalizar)
     {
@@ -167,6 +168,10 @@ void* gestionar_ejecucion(void* arg)
             case FINALIZACION_QUERY:
 
             hay_que_finalizar = true;
+
+            worker_data = recibir_paquete(worker->socket_escucha);
+            list_destroy_and_destroy_elements(worker_data, free);
+            
 
             char* motivo = "Fin de instrucciones";
 
@@ -183,6 +188,8 @@ void* gestionar_ejecucion(void* arg)
 
                 return NULL;
             }
+
+            desocupar_worker(worker);
 
             pthread_mutex_lock(&mutex_exec);
             
@@ -215,7 +222,7 @@ void* gestionar_ejecucion(void* arg)
 
             case LECTURA_QUERY:
 
-            t_list* worker_data = recibir_paquete(worker->socket_escucha);
+            worker_data = recibir_paquete(worker->socket_escucha);
 
             if (!worker_data)
             {
