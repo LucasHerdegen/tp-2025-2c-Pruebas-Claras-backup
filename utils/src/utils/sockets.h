@@ -49,7 +49,15 @@ typedef enum
 typedef enum 
 {
 	HANDSHAKE_WORKER_STORAGE = 20,
-	TAM_BLOQUE
+	TAM_BLOQUE,
+	CREATE,
+	TRUNCATE,
+	WRITE,
+	READ,
+	TAG,
+	COMMIT,
+	FLUSH,
+	DELETE
 } op_code_worker_storage;
 
 typedef struct

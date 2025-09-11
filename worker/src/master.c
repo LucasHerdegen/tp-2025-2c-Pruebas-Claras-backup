@@ -85,6 +85,9 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
 
         execute(instruccion);
 
+        log_info(logger, "## Query %u: - Instrucción realizada: %s",
+            qid, convert_tipoInstruccion_to_string(instruccion.tipo_instruccion));
+
         if (hay_interrupcion)
         {
             hay_que_ejecutar = false;
@@ -214,14 +217,55 @@ Instruccion decode(char* linea)
 
 void execute(Instruccion inst)
 {
+    t_paquete* paquete = NULL;
+    int res;
+
     switch (inst.tipo_instruccion)
     {
         case CREATE_FILE:
             log_info(logger, "Create");
+
+            paquete = crear_paquete();
+            paquete->codigo_operacion = CREATE;
+            agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
+            agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
+            agregar_a_paquete(paquete, &(inst.tamanio), sizeof(uint32_t));
+
+            res = enviar_paquete(paquete, socket_storage);
+            eliminar_paquete(paquete);
+
+            if (res < 0)
+            {
+                log_error(logger, "Se ha desconectado Storage... Terminando.");
+                exit(EXIT_FAILURE);
+            }
+
             break;
 
         case TRUNCATE_FILE:
             log_info(logger, "Truncate");
+
+            paquete = crear_paquete();
+            paquete->codigo_operacion = TRUNCATE;
+            agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
+            agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
+            agregar_a_paquete(paquete, &(inst.tamanio), sizeof(uint32_t));
+
+            if (inst.tamanio % tam_pagina != 0)
+            {
+                log_warning(logger, "Tamaño a truncar no multiplo del tamaño de página");
+                break;
+            }
+
+            res = enviar_paquete(paquete, socket_storage);
+            eliminar_paquete(paquete);
+
+            if (res < 0)
+            {
+                log_error(logger, "Se ha desconectado Storage... Terminando.");
+                exit(EXIT_FAILURE);
+            }
+            
             break;
 
         case WRITE_FILE:
@@ -234,10 +278,42 @@ void execute(Instruccion inst)
 
         case TAG_FILE:
             log_info(logger, "Tag");
+
+            paquete = crear_paquete();
+            paquete->codigo_operacion = TAG;
+            agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
+            agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
+            agregar_a_paquete(paquete, inst.archivo_destino, strlen(inst.archivo) + 1);
+            agregar_a_paquete(paquete, inst.tag_destino, strlen(inst.tag) + 1);
+            
+            res = enviar_paquete(paquete, socket_storage);
+            eliminar_paquete(paquete);
+
+            if (res < 0)
+            {
+                log_error(logger, "Se ha desconectado Storage... Terminando.");
+                exit(EXIT_FAILURE);
+            }
+
             break;
 
         case COMMIT_FILE:
             log_info(logger, "Commit");
+
+            paquete = crear_paquete();
+            paquete->codigo_operacion = TAG;
+            agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
+            agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
+
+            res = enviar_paquete(paquete, socket_storage);
+            eliminar_paquete(paquete);
+
+            if (res < 0)
+            {
+                log_error(logger, "Se ha desconectado Storage... Terminando.");
+                exit(EXIT_FAILURE);
+            }
+
             break;
 
         case FLUSH_FILE:
@@ -246,6 +322,21 @@ void execute(Instruccion inst)
 
         case DELETE_FILE:
             log_info(logger, "Delete");
+
+            paquete = crear_paquete();
+            paquete->codigo_operacion = DELETE;
+            agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
+            agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
+
+            res = enviar_paquete(paquete, socket_storage);
+            eliminar_paquete(paquete);
+
+            if (res < 0)
+            {
+                log_error(logger, "Se ha desconectado Storage... Terminando.");
+                exit(EXIT_FAILURE);
+            }
+            
             break;
 
         case END_FILE:
@@ -282,10 +373,10 @@ Instruccion inicializar_intruccion()
     inst.archivo = NULL;
     inst.archivo_destino = NULL;
     inst.contenido =  NULL;
-    inst.dir_base = -1;
+    inst.dir_base = 0;
     inst.tag = NULL;
     inst.tag_destino = NULL;
-    inst.tamanio = -1;
+    inst.tamanio = 0;
     inst.tipo_instruccion = END_FILE;
 
     return inst;
@@ -311,6 +402,33 @@ TipoInstruccion convert_string_to_tipoInstruccion(char* cadena)
         return DELETE_FILE;
     else
         return END_FILE;
+}
+
+char* convert_tipoInstruccion_to_string(TipoInstruccion tipoDeIntruccion)
+{
+    switch (tipoDeIntruccion)
+    {
+        case CREATE_FILE:
+            return "CREATE";
+        case TRUNCATE_FILE:
+            return "TRUNCATE";
+        case WRITE_FILE:
+            return "WRITE";
+        case READ_FILE:
+            return "READ";
+        case TAG_FILE:
+            return "TAG";
+        case COMMIT_FILE:
+            return "COMMIT";
+        case FLUSH_FILE:
+            return "FLUSH";
+        case DELETE_FILE:
+            return "DELETE";
+        case END_FILE:
+            return "END";
+        default:
+            return "?";
+    }
 }
 
 char** parsear_cadena(const char* cadena, const char* delimitador, int* cantidad_tokens)
