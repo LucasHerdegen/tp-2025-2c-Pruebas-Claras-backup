@@ -1,0 +1,19 @@
+#ifndef FILESYSTEM_H_
+#define FILESYSTEM_H_
+#include "global.h"
+#include "operaciones_fs.h"
+#include <commons/string.h>
+
+void inicializar_filesystem();
+
+void limpiar_directorio();
+
+void crear_estructuras();
+
+void inicializar_bitmap();
+
+void eliminar_directorio_recursivamente(const char *path);
+
+void crear_bloques_fisicos();
+
+#endif

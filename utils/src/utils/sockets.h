@@ -8,9 +8,25 @@
 #include <sys/socket.h>
 #include <netdb.h>
 #include <string.h>
+#include <assert.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <errno.h>
+#include <math.h>
+#include <stdatomic.h>
+
 #include <commons/log.h>
 #include <commons/collections/list.h>
-#include <assert.h>
+#include <commons/config.h>
+#include <commons/config.h>
+#include <commons/temporal.h>
+#include <commons/bitarray.h>
+
+#include <pthread.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <sys/mman.h>
+#include <fcntl.h>
 
 typedef enum
 {
@@ -19,6 +35,38 @@ typedef enum
 	PAQUETE
 } op_code;
 
+typedef enum
+{
+	HANDSHAKE_MASTER_WORKER_ESCUCHA = 40,
+	HANDSHAKE_MASTER_WORKER_INTERRUPT,
+	LECTURA_QUERY,
+	FINALIZACION_QUERY,
+	EJECUCION_QUERY,
+	DESALOJO_QUERY
+} op_code_master_worker;
+
+typedef enum
+{
+	HANDSHAKE_MASTER_QUERY_ESCUCHA = 30,
+	HANDSHAKE_MASTER_QUERY_MONITOR,
+	LECTURA_ARCHIVO,
+	FINALIZACION,
+	EJECUCION
+} op_code_master_query;
+
+typedef enum
+{
+	HANDSHAKE_WORKER_STORAGE = 20,
+	TAM_BLOQUE,
+	CREATE,
+	TRUNCATE,
+	WRITE,
+	READ,
+	TAG,
+	COMMIT,
+	FLUSH,
+	DELETE
+} op_code_worker_storage;
 
 typedef struct
 {
@@ -35,7 +83,7 @@ typedef struct
 
 typedef struct
 {
-	op_code codigo_operacion;
+	int codigo_operacion;
 	t_buffer *buffer;
 } t_paquete;
 
@@ -48,7 +96,7 @@ int esperar_cliente(int);
 
 t_list *recibir_paquete(int);
 
-op_code recibir_operacion(int);
+int recibir_operacion(int);
 
 // Emisor
 int crear_conexion(char *ip, char *puerto);
@@ -59,7 +107,7 @@ void agregar_a_paquete(t_paquete *paquete, void *valor, int tamanio);
 
 void *serializar_paquete(t_paquete *paquete, int bytes);
 
-void enviar_paquete(t_paquete *paquete, int socket_cliente);
+int enviar_paquete(t_paquete *paquete, int socket_cliente);
 
 void liberar_conexion(int socket_cliente);
 
