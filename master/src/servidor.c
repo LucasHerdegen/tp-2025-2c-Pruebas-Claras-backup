@@ -35,8 +35,11 @@ void* servidor_qw()
             case HANDSHAKE_MASTER_QUERY_MONITOR:
                 registrar_query_monitor(socket_cliente);
                 break;
-            case HANDSHAKE_MASTER_WORKER:
-                registrar_worker(socket_cliente);
+            case HANDSHAKE_MASTER_WORKER_ESCUCHA:
+                registrar_worker_escucha(socket_cliente);
+                break;
+            case HANDSHAKE_MASTER_WORKER_INTERRUPT:
+                registrar_worker_interrupt(socket_cliente);
                 break;
             default:
                 log_warning(logger, "Handshake desconocido");
@@ -65,6 +68,8 @@ void registrar_query_escucha(int socket_query)
     query->tiempo_espera = temporal_create();
     query->path = path;
     query->prioridad = prioridad;
+    query->liberado = false;
+    query->pc = 0;
 
     pthread_mutex_lock(&mutex_ready);
     list_add(lista_ready, query);
@@ -111,9 +116,13 @@ void registrar_query_monitor(int socket_monitor)
 
     query->socket_monitor = socket_monitor;
     log_info(logger, "## Socket de monitoreo registrado para Query %u", query->qid);
+
+    MonitorArg* marg = malloc(sizeof(MonitorArg));
+    marg->socket_monitor = socket_monitor;
+    marg->qid = query->qid;
         
     pthread_t thread_monitor;
-    pthread_create(&thread_monitor, NULL, monitorear_conexion_query, (void*)query);
+    pthread_create(&thread_monitor, NULL, monitorear_conexion_query, (void*)marg);
     pthread_detach(thread_monitor);
     
 
@@ -122,18 +131,33 @@ void registrar_query_monitor(int socket_monitor)
 
 void* monitorear_conexion_query(void* arg)
 {
-    Query* query = (Query*)arg;
+    MonitorArg* marg = (MonitorArg*)arg;
+    int sock = marg->socket_monitor;
+    uint32_t qid = marg->qid;
+    free(marg);
+
     char buffer;
+    int r = recv(sock, &buffer, 1, MSG_PEEK);
 
-    /*int res = */recv(query->socket_monitor, &buffer, 1, MSG_PEEK);
+    if (r <= 0)
+    {
+        log_info(logger, "## Desconexión detectada en socket de monitor para Query %u.", qid);
 
-    log_info(logger, "## Desconexión detectada en Query %u.", query->qid);
-    gestionar_desconexion_query(query, false);
+        Query* query = buscar_query_por_qid(qid);
 
+        if (query)
+        {
+            gestionar_desconexion_query(query, false);
+            liberar_query(query);
+        }
+    }
+
+    liberar_conexion(sock);
     return NULL;
 }
 
-void registrar_worker(int socket_worker)
+
+void registrar_worker_escucha(int socket_worker)
 {
     t_list* worker_data = recibir_paquete(socket_worker);
     uint32_t worker_id = *(uint32_t*)list_get(worker_data, 0);
@@ -143,13 +167,37 @@ void registrar_worker(int socket_worker)
     Worker* worker = malloc(sizeof(Worker));
     worker->query_asociada = NULL;
     worker->ocupado = false;
-    worker->socket = socket_worker;
+    worker->socket_escucha = socket_worker;
     worker->id = worker_id;
 
     pthread_mutex_lock(&mutex_workers);
     list_add(lista_workers, worker);
-    int cantidad_workers = list_size(lista_workers);
+    int cantidad = list_size(lista_workers);
     pthread_mutex_unlock(&mutex_workers);
 
-    log_info(logger, "## Se conecta el Worker %u - Cantidad total de Workers: %d", worker->id, cantidad_workers);
+    log_info(logger,
+        "## Se conecta el Worker %u via escucha - Cantidad total de Workers: %d", worker->id, cantidad);
+}
+
+void registrar_worker_interrupt(int socket_worker_interrupt)
+{
+    t_list* worker_data = recibir_paquete(socket_worker_interrupt);
+    uint32_t worker_id = *(uint32_t*)list_get(worker_data, 0);
+
+    Worker* worker = buscar_worker_por_id(worker_id);
+
+    if (!worker)
+    {
+        log_error(logger, "No se encontró Worker para registrar su interrupt...");
+        return;
+    }
+
+    worker->socket_interrupt = socket_worker_interrupt;
+
+    pthread_mutex_lock(&mutex_workers);
+    int cantidad = list_size(lista_workers);
+    pthread_mutex_unlock(&mutex_workers);
+
+    log_info(logger,
+        "## Se conecta el Worker %u via interrupt - Cantidad total de Workers: %d", worker->id, cantidad);
 }

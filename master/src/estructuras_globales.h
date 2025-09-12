@@ -29,17 +29,24 @@ typedef struct
     uint32_t pc;
     t_temporal* tiempo_espera;
     char* path;
+    bool liberado;
 } Query;
+
+typedef struct
+{
+    int socket_monitor;
+    uint32_t qid;
+} MonitorArg;
+
 
 typedef struct 
 {
     bool ocupado;
-    int socket;
+    int socket_escucha;
+    int socket_interrupt;
     uint32_t id;
     Query* query_asociada;
 } Worker;
-
-bool esta_conectado(int);
 
 extern t_config* config;
 extern t_log* logger;
@@ -55,5 +62,8 @@ extern pthread_mutex_t mutex_ready;
 extern pthread_mutex_t mutex_exec;
 extern pthread_mutex_t mutex_exit;
 extern pthread_mutex_t mutex_workers;
+
+Query* buscar_query_por_qid(uint32_t qid);
+Worker* buscar_worker_por_id(uint32_t id);
 
 #endif

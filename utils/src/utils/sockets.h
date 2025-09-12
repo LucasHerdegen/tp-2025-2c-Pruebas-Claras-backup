@@ -13,6 +13,7 @@
 #include <semaphore.h>
 #include <errno.h>
 #include <math.h>
+#include <stdatomic.h>
 
 #include <commons/log.h>
 #include <commons/collections/list.h>
@@ -34,15 +35,17 @@ typedef enum
 	PAQUETE
 } op_code;
 
-typedef enum 
+typedef enum
 {
-	HANDSHAKE_MASTER_WORKER = 40,
+	HANDSHAKE_MASTER_WORKER_ESCUCHA = 40,
+	HANDSHAKE_MASTER_WORKER_INTERRUPT,
 	LECTURA_QUERY,
 	FINALIZACION_QUERY,
-	EJECUCION_QUERY
+	EJECUCION_QUERY,
+	DESALOJO_QUERY
 } op_code_master_worker;
 
-typedef enum 
+typedef enum
 {
 	HANDSHAKE_MASTER_QUERY_ESCUCHA = 30,
 	HANDSHAKE_MASTER_QUERY_MONITOR,
@@ -50,6 +53,20 @@ typedef enum
 	FINALIZACION,
 	EJECUCION
 } op_code_master_query;
+
+typedef enum
+{
+	HANDSHAKE_WORKER_STORAGE = 20,
+	TAM_BLOQUE,
+	CREATE,
+	TRUNCATE,
+	WRITE,
+	READ,
+	TAG,
+	COMMIT,
+	FLUSH,
+	DELETE
+} op_code_worker_storage;
 
 typedef struct
 {
@@ -66,7 +83,7 @@ typedef struct
 
 typedef struct
 {
-	op_code codigo_operacion;
+	int codigo_operacion;
 	t_buffer *buffer;
 } t_paquete;
 

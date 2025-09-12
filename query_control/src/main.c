@@ -92,6 +92,15 @@ int main(int argc, char* argv[])
                 terminar_query(socket_datos, socket_monitor, config_file, query_file);
 
                 break;
+            
+            case EJECUCION:
+                master_data = recibir_paquete(socket_datos);
+
+                uint32_t pc = *(uint32_t*)list_get(master_data, 0);
+
+                log_info(logger, "## Ejecutando desde PC: %u", pc);
+
+                break;
                 
             case -1:
                 log_error(logger, "## Query Finalizada - Desconexión Master");

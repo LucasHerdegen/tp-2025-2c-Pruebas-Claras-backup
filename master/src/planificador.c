@@ -136,7 +136,7 @@ void* gestionar_ejecucion(void* arg)
     agregar_a_paquete(paquetex, &(query->qid), sizeof(uint32_t));
     agregar_a_paquete(paquetex, &(query->pc), sizeof(uint32_t));
 
-    res = enviar_paquete(paquetex, worker->socket);
+    res = enviar_paquete(paquetex, worker->socket_escucha);
     eliminar_paquete(paquetex);
 
     if (res < 0)
@@ -157,16 +157,21 @@ void* gestionar_ejecucion(void* arg)
 
     bool hay_que_finalizar = false;
     t_paquete* paquete = NULL;
+    t_list* worker_data = NULL;
 
     while (!hay_que_finalizar)
     {
-        int mensaje_worker = recibir_operacion(worker->socket);
+        int mensaje_worker = recibir_operacion(worker->socket_escucha);
 
         switch (mensaje_worker)
         {
             case FINALIZACION_QUERY:
 
             hay_que_finalizar = true;
+
+            worker_data = recibir_paquete(worker->socket_escucha);
+            list_destroy_and_destroy_elements(worker_data, free);
+            
 
             char* motivo = "Fin de instrucciones";
 
@@ -183,6 +188,8 @@ void* gestionar_ejecucion(void* arg)
 
                 return NULL;
             }
+
+            desocupar_worker(worker);
 
             pthread_mutex_lock(&mutex_exec);
             
@@ -209,13 +216,13 @@ void* gestionar_ejecucion(void* arg)
 
             log_info(logger, "## Se terminó la Query %u en el Worker %u", query->qid, worker->id);
 
-            liberar_query(actual);
+            // liberar_query(actual);
 
             break;
 
             case LECTURA_QUERY:
 
-            t_list* worker_data = recibir_paquete(worker->socket);
+            worker_data = recibir_paquete(worker->socket_escucha);
 
             if (!worker_data)
             {
@@ -304,6 +311,7 @@ void gestionar_desconexion_worker(Worker* worker)
             worker->id, worker->query_asociada->qid, list_size(lista_workers));
         
         gestionar_desconexion_query(worker->query_asociada, true);
+        liberar_query(worker->query_asociada);
     }
     else
         log_error(logger,
@@ -315,6 +323,38 @@ void gestionar_desconexion_worker(Worker* worker)
 
 void gestionar_desconexion_query(Query* query, bool notifico_a_query)
 {
+    if (!query)
+        return;
+
+    if (!__sync_bool_compare_and_swap(&query->liberado, false, true)) 
+        return;
+
+    bool encontrado = false;
+    
+    pthread_mutex_lock(&mutex_workers);
+
+    Worker* worker_actual = NULL;
+
+    for (int i = 0; i < list_size(lista_workers) && !encontrado; i++)
+    {
+        worker_actual = list_get(lista_workers, i);
+
+        if (query->qid == worker_actual->query_asociada->qid)
+        {
+            encontrado = true;
+
+            t_paquete* paquete = crear_paquete();
+            paquete->codigo_operacion = DESALOJO_QUERY;
+            agregar_a_paquete(paquete, &(query->qid), sizeof(uint32_t));
+            enviar_paquete(paquete, worker_actual->socket_interrupt);
+            eliminar_paquete(paquete);
+
+            worker_actual->ocupado = false;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_workers);
+
     if (notifico_a_query)
     {
         char* motivo = "Desconexión Worker";
@@ -326,7 +366,7 @@ void gestionar_desconexion_query(Query* query, bool notifico_a_query)
         eliminar_paquete(paquete);
     }
 
-    bool encontrado = false;
+    encontrado = false;
     Query* actual = NULL;
 
     pthread_mutex_lock(&mutex_ready);
@@ -370,17 +410,24 @@ void gestionar_desconexion_query(Query* query, bool notifico_a_query)
         "## Se desconecta un Query Control. Se finaliza la Query %u con prioridad %u.",
         query->qid, query->prioridad);
 
-    liberar_query(actual);
+    // liberar_query(query);
 }
 
 void liberar_query(Query* query)
 {
-    free(query->path);
-    query->path = NULL;
-    if (query->tiempo_espera)
+    if (!query)
+        return;
+        
+    if (query->path)
+    {
+        free(query->path);
+        query->path = NULL;
+    }
+
+    if (query->tiempo_espera->status == TEMPORAL_STATUS_RUNNING)
         temporal_destroy(query->tiempo_espera);
+
     free(query);
-    query = NULL;
 }
 
 void liberar_worker(Worker* worker)
@@ -393,4 +440,15 @@ void desocupar_worker(Worker* worker)
 {
     worker->ocupado = false;
     worker->query_asociada = NULL;
+}
+
+void avisar_desconexion_query(int socket_query)
+{
+    char* motivo = "Desconexión Worker";
+
+    t_paquete* paquete = crear_paquete();
+    paquete->codigo_operacion = FINALIZACION;
+    agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
+    enviar_paquete(paquete, socket_query);
+    eliminar_paquete(paquete);
 }
