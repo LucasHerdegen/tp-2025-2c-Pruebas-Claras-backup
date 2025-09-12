@@ -12,13 +12,19 @@ typedef struct
 
 typedef struct
 {
-    int puerto_escucha;
+    char *puerto_escucha;
     bool fresh_start;
     char *punto_montaje;
     int retardo_operaciones;
     int retardo_acceso_a_bloque;
     t_log_level log_level;
 } ConfigStorage;
+
+typedef struct
+{
+    int socket;
+    int id;
+} Worker;
 
 typedef enum
 {
@@ -48,7 +54,5 @@ extern pthread_mutex_t mutex_workers;
 
 extern t_list *lista_workers;
 extern t_log *logger;
-
-
 
 #endif
