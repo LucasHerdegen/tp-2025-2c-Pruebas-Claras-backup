@@ -5,9 +5,9 @@
 
 typedef struct
 {
-    int fs_size;
-    int block_size;
-    int blocks_count;
+    uint32_t fs_size;
+    uint32_t block_size;
+    uint32_t blocks_count;
 } SuperBlock;
 
 typedef struct

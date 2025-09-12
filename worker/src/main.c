@@ -88,7 +88,7 @@ void iniciar_conexiones(uint32_t id)
         exit(EXIT_FAILURE);
     }
 
-    t_list *storage_info = recibir_paquete(socket_master_escucha);
+    t_list *storage_info = recibir_paquete(socket_storage);
 
     tam_pagina = *(uint32_t *)list_get(storage_info, 0);
     log_info(logger, "Tamaño de bloque recibido: %d bytes", tam_pagina);

@@ -4,7 +4,7 @@ static void enviar_tam_bloque(int worker_socket)
 {
     t_paquete *paquete = crear_paquete();
     paquete->codigo_operacion = TAM_BLOQUE;
-    agregar_a_paquete(paquete, &super_block.block_size, sizeof(int));
+    agregar_a_paquete(paquete, &super_block.block_size, sizeof(uint32_t));
     enviar_paquete(paquete, worker_socket);
     eliminar_paquete(paquete);
 }
@@ -103,13 +103,6 @@ static void handle_operaciones_worker(Worker *worker)
 
         switch (cod_op_worker)
         {
-        case HANDSHAKE_WORKER_STORAGE:
-        {
-            t_list *paquete = recibir_paquete(worker->socket);
-            // Manejar el paquete recibido del worker. Responder con BLOCK_SIZE y BLOCK_COUNT
-            list_destroy_and_destroy_elements(paquete, free);
-            break;
-        }
         case CREATE:
         case TRUNCATE:
         case WRITE:
