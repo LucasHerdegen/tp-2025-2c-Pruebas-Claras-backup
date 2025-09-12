@@ -37,9 +37,10 @@ int main(int argc, char *argv[])
 
     lista_workers = list_create();
 
-    lanzar_servidor_workers();
-
     inicializar_filesystem();
+
+    // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE
+    lanzar_servidor_workers();
 
     while (1)
     {
@@ -57,7 +58,7 @@ int main(int argc, char *argv[])
 
 static void inicializar_config(char *puerto_escucha, bool fresh_start, char *punto_montaje, int retardo_operaciones, int retardo_acceso_bloque, t_log_level log_level)
 {
-    config_storage.puerto_escucha = puerto_escucha;
+    config_storage.puerto_escucha = strdup(puerto_escucha);
     config_storage.fresh_start = fresh_start;
 
     config_storage.punto_montaje = malloc(strlen(punto_montaje));

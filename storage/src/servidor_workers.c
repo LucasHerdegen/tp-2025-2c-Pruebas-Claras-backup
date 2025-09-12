@@ -1,15 +1,24 @@
 #include "servidor_workers.h"
 
+static void enviar_tam_bloque(int worker_socket)
+{
+    t_paquete *paquete = crear_paquete();
+    paquete->codigo_operacion = TAM_BLOQUE;
+    agregar_a_paquete(paquete, &super_block.block_size, sizeof(int));
+    enviar_paquete(paquete, worker_socket);
+    eliminar_paquete(paquete);
+}
+
 static void *handle_conexion_worker(void *arg)
 {
     int *socket_ptr = (int *)arg;
     int socket_worker_cliente = *socket_ptr;
     free(socket_ptr);
 
-    int id_worker = 0;
+    int id_worker = -1;
     int cod_op = recibir_operacion(socket_worker_cliente);
 
-    if (cod_op == 20) // cambiar
+    if (cod_op == HANDSHAKE_WORKER_STORAGE)
     {
         t_list *datos = recibir_paquete(socket_worker_cliente);
         if (list_size(datos) > 0)
@@ -18,9 +27,11 @@ static void *handle_conexion_worker(void *arg)
             id_worker = *id_ptr;
         }
         list_destroy_and_destroy_elements(datos, free);
+
+        enviar_tam_bloque(socket_worker_cliente);
     }
 
-    if (id_worker == 0)
+    if (id_worker == -1)
     {
         log_error(logger, "No se pudo recibir el ID del worker en el handshake. Socket: %d", socket_worker_cliente);
         liberar_conexion(socket_worker_cliente);
@@ -92,13 +103,23 @@ static void handle_operaciones_worker(Worker *worker)
 
         switch (cod_op_worker)
         {
-        case HANDSHAKE_MASTER_WORKER:
+        case HANDSHAKE_WORKER_STORAGE:
         {
             t_list *paquete = recibir_paquete(worker->socket);
             // Manejar el paquete recibido del worker. Responder con BLOCK_SIZE y BLOCK_COUNT
             list_destroy_and_destroy_elements(paquete, free);
             break;
         }
+        case CREATE:
+        case TRUNCATE:
+        case WRITE:
+        case READ:
+        case TAG:
+        case COMMIT:
+        case FLUSH:
+        case DELETE:
+            // Aca se manejarían las operaciones específicas del worker
+            log_info(logger, "Operación %d recibida del worker '%d'", cod_op_worker, worker->id);
         case ERROR:
         case -1:
         {

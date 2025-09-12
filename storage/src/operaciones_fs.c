@@ -69,45 +69,45 @@ static void eliminar_tag(char *file_name, char *tag)
 
 void manejar_operacion_fs(OperacionFS operacion, char *file_name, char *tag, int bloque_logico, void *data, int size)
 {
+    pthread_mutex_lock(&mutex_filesystem_ops);
     switch (operacion)
     {
     case CREAR_FILE:
-        pthread_mutex_lock(&mutex_filesystem_ops);
         crear_file(file_name, tag);
-        pthread_mutex_unlock(&mutex_filesystem_ops);
         break;
     case TRUNCAR_FILE:
-        pthread_mutex_lock(&mutex_filesystem_ops);
+
         truncar_archivo(size);
-        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         break;
     case TAG_FILE:
-        pthread_mutex_lock(&mutex_filesystem_ops);
+
         tag_file();
-        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         break;
     case COMMIT_TAG:
-        pthread_mutex_lock(&mutex_filesystem_ops);
+
         commit_tag(file_name, tag);
-        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         break;
     case ESCRIBIR_BLOQUE:
-        pthread_mutex_lock(&mutex_filesystem_ops);
+
         escribir_bloque(file_name, tag, data);
-        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         break;
     case LEER_BLOQUE:
-        pthread_mutex_lock(&mutex_filesystem_ops);
+
         leer_bloque(file_name, tag, bloque_logico);
-        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         break;
     case ELIMINAR_TAG:
-        pthread_mutex_lock(&mutex_filesystem_ops);
+
         eliminar_tag(file_name, tag);
-        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         break;
     default:
         log_error(logger, "Operación no reconocida.");
         break;
     }
+    pthread_mutex_unlock(&mutex_filesystem_ops);
 }
