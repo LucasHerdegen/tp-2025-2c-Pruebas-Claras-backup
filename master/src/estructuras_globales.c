@@ -15,8 +15,6 @@ pthread_mutex_t mutex_exec = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_exit = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
 
-sem_t grado_multiprogramacion;
-
 bool esta_conectado(int socket_fd)
 {
     return send(socket_fd, NULL, 0, MSG_NOSIGNAL) != -1;

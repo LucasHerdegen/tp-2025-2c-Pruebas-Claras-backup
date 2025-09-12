@@ -38,14 +38,17 @@ typedef enum
 {
 	HANDSHAKE_MASTER_WORKER = 40,
 	LECTURA_QUERY,
-	FINALIZACION_QUERY
+	FINALIZACION_QUERY,
+	EJECUCION_QUERY
 } op_code_master_worker;
 
 typedef enum 
 {
-	HANDSHAKE_MASTER_QUERY = 30,
+	HANDSHAKE_MASTER_QUERY_ESCUCHA = 30,
+	HANDSHAKE_MASTER_QUERY_MONITOR,
 	LECTURA_ARCHIVO,
-	FINALIZACION
+	FINALIZACION,
+	EJECUCION
 } op_code_master_query;
 
 typedef struct
@@ -87,7 +90,7 @@ void agregar_a_paquete(t_paquete *paquete, void *valor, int tamanio);
 
 void *serializar_paquete(t_paquete *paquete, int bytes);
 
-void enviar_paquete(t_paquete *paquete, int socket_cliente);
+int enviar_paquete(t_paquete *paquete, int socket_cliente);
 
 void liberar_conexion(int socket_cliente);
 

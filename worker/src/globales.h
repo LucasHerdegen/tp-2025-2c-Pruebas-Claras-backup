@@ -1,0 +1,31 @@
+#ifndef GLOBALES_H_
+#define GLOBALES_H_
+
+#include "../../utils/src/utils/sockets.h"
+
+typedef struct 
+{
+    char* ip_master;
+    char* puerto_master;
+    char* ip_storage;
+    char* puerto_storage;
+    char* tam_memoria;
+    char* retardo_memoria;
+    char* algoritmo_reemplazo;
+    char* path_scripts;
+    t_log_level level;
+} ConfigWorker;
+
+typedef enum
+{
+    CREATE_FILE,
+    TRUNCATE_FILE,
+    WRITE_FILE,
+    READ_FILE,
+    TAG_FILE,
+    COMMIT_FILE,
+    FLUSH_FILE,
+    DELETE_FILE,
+    END_FILE
+} Instruciones;
+#endif

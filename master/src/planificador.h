@@ -19,12 +19,14 @@ Worker* buscar_worker_libre();
 
 void* gestionar_ejecucion(void* arg);
 
-void gestionar_desconexion_worker(Worker* worker);
+void gestionar_desconexion_worker(Worker*);
 
 void gestionar_desconexion_query(Query* query, bool estaba_en_worker);
 
-void liberar_query(Query* query);
+void liberar_query(Query*);
 
-void liberar_worker(Worker* worker);
+void liberar_worker(Worker*);
+
+void desocupar_worker(Worker*);
 
 #endif
