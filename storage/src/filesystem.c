@@ -23,13 +23,15 @@ void inicializar_filesystem()
 
         crear_bloques_fisicos();
 
+        hashear_bloques();
+
         inicializar_bitmap();
 
         manejar_operacion_fs(CREAR_FILE, "initial_file", "BASE", -1, NULL, 0);
     }
     else
     {
-        log_info(logger, "Cargando el File System preexistente...");
+        cargar_filesystem_preexistente();
     }
 }
 
@@ -245,4 +247,83 @@ void crear_bloques_fisicos()
     }
 
     log_info(logger, "Archivos de bloques físicos creados correctamente.");
+}
+
+void cargar_filesystem_preexistente()
+{
+    log_info(logger, "Cargando el File System preexistente...");
+
+    char *path_superblock = string_from_format("%s/superblock.config", config_storage.punto_montaje);
+    config_superblock = config_create(path_superblock);
+    free(path_superblock);
+
+    super_block.block_size = config_get_int_value(config_superblock, "BLOCK_SIZE");
+    super_block.fs_size = config_get_int_value(config_superblock, "FS_SIZE");
+    super_block.blocks_count = super_block.fs_size / super_block.block_size;
+
+    int size_physical_blocks = snprintf(NULL, 0, "%s/physical_blocks", config_storage.punto_montaje);
+    rutas_storage.ruta_physical_blocks = malloc(size_physical_blocks + 1);
+    snprintf(rutas_storage.ruta_physical_blocks, size_physical_blocks + 1, "%s/physical_blocks", config_storage.punto_montaje);
+
+    int size_files = snprintf(NULL, 0, "%s/files", config_storage.punto_montaje);
+    rutas_storage.ruta_files = malloc(size_files + 1);
+    snprintf(rutas_storage.ruta_files, size_files + 1, "%s/files", config_storage.punto_montaje);
+
+    int size_bitmap = snprintf(NULL, 0, "%s/bitmap.bin", config_storage.punto_montaje);
+    rutas_storage.ruta_bitmap = malloc(size_bitmap + 1);
+    snprintf(rutas_storage.ruta_bitmap, size_bitmap + 1, "%s/bitmap.bin", config_storage.punto_montaje);
+
+    int size_blocks_hash_index = snprintf(NULL, 0, "%s/blocks_hash_index.config", config_storage.punto_montaje);
+    rutas_storage.ruta_blocks_hash_index = malloc(size_blocks_hash_index + 1);
+    snprintf(rutas_storage.ruta_blocks_hash_index, size_blocks_hash_index + 1, "%s/blocks_hash_index.config", config_storage.punto_montaje);
+
+    inicializar_bitmap();
+}
+
+void hashear_bloques()
+{
+    FILE* hash_index = fopen(rutas_storage.ruta_blocks_hash_index, "w");
+    if (!hash_index)
+    {
+        log_error(logger, "No se pudo abrir blocks_hash_index.config para escritura.");
+        return;
+    }
+
+    int digitos_por_bloque = (super_block.blocks_count > 1) ? (int)ceil(log10(super_block.blocks_count)) : 1;
+
+    for (int i = 0; i < super_block.blocks_count; i++)
+    {
+        int size_ruta_bloque = snprintf(NULL, 0, "%s/block%0*d.dat", rutas_storage.ruta_blocks_hash_index, digitos_por_bloque, i);
+        char* ruta_bloque = malloc(size_ruta_bloque + 1);
+        snprintf(ruta_bloque, size_ruta_bloque + 1, "%s/block%0*d.dat", rutas_storage.ruta_physical_blocks, digitos_por_bloque, i);
+
+
+        FILE* bloque_fisico = fopen(ruta_bloque, "rb");
+        if(!bloque_fisico)
+        {
+            log_error (logger, "No se pudo abrir el bloque: %s", ruta_bloque);
+            free(ruta_bloque);
+            continue;
+        }
+
+        fseek(bloque_fisico, 0, SEEK_END);
+        long block_size = ftell(bloque_fisico);
+        rewind(bloque_fisico);
+
+        void* contenido_bloque = malloc(block_size);
+        fread(contenido_bloque, 1, block_size, bloque_fisico);
+        fclose(bloque_fisico);
+
+        char* hash_bloque_fisico = crypto_md5(contenido_bloque, block_size);
+
+        fprintf(hash_index, "%s=block%0*d\n", hash_bloque_fisico, digitos_por_bloque, i);
+
+        free(hash_bloque_fisico);
+        free(contenido_bloque);
+        free(ruta_bloque);
+    }
+
+    fclose(hash_index);
+    log_info(logger,"Archivo blocks_hash_index.config generado correctamente.");
+    
 }

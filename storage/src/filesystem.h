@@ -16,4 +16,8 @@ void eliminar_directorio_recursivamente(const char *path);
 
 void crear_bloques_fisicos();
 
+void cargar_filesystem_preexistente();
+
+void hashear_bloques();
+
 #endif
