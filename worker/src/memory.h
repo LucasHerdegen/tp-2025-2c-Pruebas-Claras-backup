@@ -37,7 +37,7 @@ FileTag* get_filetag(const char* file, const char* tag);
 
 void* search_free_frame ();
 
-int crear_filetag(double size);
+int crear_filetag(char* file, char* tag, double size);
 
 void destruir_memoria_interna();
 
