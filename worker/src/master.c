@@ -301,7 +301,7 @@ void execute(Instruccion inst)
             log_info(logger, "Commit");
 
             paquete = crear_paquete();
-            paquete->codigo_operacion = TAG;
+            paquete->codigo_operacion = COMMIT;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
 
