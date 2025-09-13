@@ -222,7 +222,7 @@ void execute(Instruccion inst)
 
     switch (inst.tipo_instruccion)
     {
-        case CREATE_FILE:
+        case CREATE_FILE: /* ✅ */
             log_info(logger, "Create");
 
             paquete = crear_paquete();
@@ -242,7 +242,7 @@ void execute(Instruccion inst)
 
             break;
 
-        case TRUNCATE_FILE:
+        case TRUNCATE_FILE: /* ✅ */
             log_info(logger, "Truncate");
 
             paquete = crear_paquete();
@@ -276,7 +276,7 @@ void execute(Instruccion inst)
             log_info(logger, "Read");
             break;
 
-        case TAG_FILE:
+        case TAG_FILE: /* ✅ */
             log_info(logger, "Tag");
 
             paquete = crear_paquete();
@@ -297,7 +297,7 @@ void execute(Instruccion inst)
 
             break;
 
-        case COMMIT_FILE:
+        case COMMIT_FILE: /* ✅ */
             log_info(logger, "Commit");
 
             paquete = crear_paquete();
@@ -320,7 +320,7 @@ void execute(Instruccion inst)
             log_info(logger, "Flush");
             break;
 
-        case DELETE_FILE:
+        case DELETE_FILE: /* ✅ */
             log_info(logger, "Delete");
 
             paquete = crear_paquete();
@@ -339,7 +339,7 @@ void execute(Instruccion inst)
             
             break;
 
-        case END_FILE:
+        case END_FILE: /* ✅ */
             log_info(logger, "End");
             hay_que_ejecutar = false;
             break;
@@ -348,23 +348,6 @@ void execute(Instruccion inst)
             log_info(logger, "Default");
             break; 
     }
-}
-
-char* format_path(char *path, char *file_name)
-{
-    if (!path || !file_name)
-        return NULL;
-
-    size_t len = strlen(path) + strlen(file_name) + 1;
-    char *code_path = malloc(len);
-
-    if (!code_path)
-        return NULL;
-
-    strcpy(code_path, path);
-    strcat(code_path, file_name);
-
-    return code_path;
 }
 
 Instruccion inicializar_intruccion()

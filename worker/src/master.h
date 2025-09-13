@@ -2,6 +2,7 @@
 #define MASTER_H_
 
 #include "globales.h"
+#include "memory.h"
 
 typedef enum
 {

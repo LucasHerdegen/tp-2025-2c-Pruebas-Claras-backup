@@ -26,5 +26,6 @@ extern uint32_t tam_pagina;
 extern bool hay_que_ejecutar;
 extern bool hay_interrupcion;
 
+char* format_path(char *path, char *file_name);
 
 #endif
