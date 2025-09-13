@@ -293,7 +293,7 @@ void hashear_bloques()
 
     for (int i = 0; i < super_block.blocks_count; i++)
     {
-        int size_ruta_bloque = snprintf(NULL, 0, "%s/block%0*d.dat", rutas_storage.ruta_blocks_hash_index, digitos_por_bloque, i);
+        int size_ruta_bloque = snprintf(NULL, 0, "%s/block%0*d.dat", rutas_storage.ruta_physical_blocks, digitos_por_bloque, i);
         char* ruta_bloque = malloc(size_ruta_bloque + 1);
         snprintf(ruta_bloque, size_ruta_bloque + 1, "%s/block%0*d.dat", rutas_storage.ruta_physical_blocks, digitos_por_bloque, i);
 
