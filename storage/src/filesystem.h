@@ -20,4 +20,6 @@ void cargar_filesystem_preexistente();
 
 void hashear_bloques();
 
+void abrir_bitmap_existente();
+
 #endif
