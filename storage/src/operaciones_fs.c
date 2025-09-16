@@ -1,6 +1,7 @@
 #include "operaciones_fs.h"
 
-static RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
+// TODO: Ver como gestionar los locks
+RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 {
     log_info(logger, "Creando archivo: %s con etiqueta inicial: %s", file_name, initial_tag);
 
@@ -54,7 +55,7 @@ static RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
     return OPERACION_OK;
 }
 
-static RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, int new_size)
+RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, int new_size)
 {
     log_info(logger, "Iniciando truncado de '%s:%s' a %d bytes.", file_name, tag, new_size);
 
@@ -143,65 +144,30 @@ static RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, int new_
     return OPERACION_OK;
 }
 
-static RespuestaOperacionFS tag_file()
+RespuestaOperacionFS tag_file()
 {
     return ERROR_DESCONOCIDO;
 }
 
-static RespuestaOperacionFS commit_tag(char *file_name, char *tag)
+RespuestaOperacionFS commit_tag(char *file_name, char *tag)
 {
     return ERROR_DESCONOCIDO;
 }
 
-static RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data)
+RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data)
 {
     return ERROR_DESCONOCIDO;
 }
 
-static RespuestaOperacionFS leer_bloque(char *file_name, char *tag, int bloque_logico)
+RespuestaOperacionFS leer_bloque(char *file_name, char *tag, int bloque_logico)
+{
+    char* ruta_bloque = generar_path_bloque_logico(file_name, tag, bloque_logico); 
+
+    return ERROR_DESCONOCIDO;
+}
+
+RespuestaOperacionFS eliminar_tag(char *file_name, char *tag)
 {
     return ERROR_DESCONOCIDO;
 }
 
-static RespuestaOperacionFS eliminar_tag(char *file_name, char *tag)
-{
-    return ERROR_DESCONOCIDO;
-}
-
-RespuestaOperacionFS manejar_operacion_fs(OperacionFS operacion, char *file_name, char *tag, int bloque_logico, void *data, int size)
-{
-    RespuestaOperacionFS response = ERROR_DESCONOCIDO;
-    // Sleep obligatorio por consigna
-    sleep(config_storage.retardo_operaciones / 1000);
-
-    pthread_mutex_lock(&mutex_filesystem_ops);
-    switch (operacion)
-    {
-    case CREAR_FILE:
-        response = crear_file(file_name, tag);
-        break;
-    case TRUNCAR_FILE:
-        response = truncar_archivo(file_name, tag, size);
-        break;
-    case TAG_FILE:
-        response = tag_file();
-        break;
-    case COMMIT_TAG:
-        response = commit_tag(file_name, tag);
-        break;
-    case ESCRIBIR_BLOQUE:
-        response = escribir_bloque(file_name, tag, data);
-        break;
-    case LEER_BLOQUE:
-        response = leer_bloque(file_name, tag, bloque_logico);
-        break;
-    case ELIMINAR_TAG:
-        response = eliminar_tag(file_name, tag);
-        break;
-    default:
-        log_error(logger, "Operación no reconocida.");
-        break;
-    }
-    pthread_mutex_unlock(&mutex_filesystem_ops);
-    return response;
-}

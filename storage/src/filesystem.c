@@ -27,7 +27,7 @@ void inicializar_filesystem()
 
         inicializar_bitmap();
 
-        manejar_operacion_fs(CREAR_FILE, "initial_file", "BASE", -1, NULL, 0);
+        crear_file("initial_file", "BASE"); 
     }
     else
     {
