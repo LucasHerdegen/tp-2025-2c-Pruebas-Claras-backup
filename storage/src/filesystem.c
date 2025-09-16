@@ -172,7 +172,7 @@ void inicializar_bitmap()
     }
 
     int file_descriptor_bitmap = fileno(bitmap_file);
-    if (file_descriptor_bitmap == -1)
+    if (!file_descriptor_bitmap)
     {
         log_error(logger, "Error al abrir el archivo de bitmap.");
         fclose(bitmap_file);
@@ -307,7 +307,7 @@ void cargar_filesystem_preexistente()
     rutas_storage.ruta_blocks_hash_index = malloc(size_blocks_hash_index + 1);
     snprintf(rutas_storage.ruta_blocks_hash_index, size_blocks_hash_index + 1, "%s/blocks_hash_index.config", config_storage.punto_montaje);
 
-    inicializar_bitmap();
+    abrir_bitmap_existente();
 }
 
 void hashear_bloques()
@@ -354,4 +354,41 @@ void hashear_bloques()
 
     fclose(hash_index);
     log_info(logger, "Archivo blocks_hash_index.config generado correctamente.");
+}
+
+void abrir_bitmap_existente()
+{
+    log_info(logger, "Abriendo bitmap existente...");
+    FILE* bitmap_file = fopen(rutas_storage.ruta_bitmap, "r+");
+    if(!bitmap_file)
+    {
+        log_error(logger, "Error al abrir el archivo de bitmap existente.");
+        exit(EXIT_FAILURE);
+    }
+
+    int file_descriptor_bitmap = fileno(bitmap_file);
+    if(!file_descriptor_bitmap)
+    {
+        log_error(logger, "Error al obtener el file descriptor del bitmap.");
+        fclose(bitmap_file);
+        exit(EXIT_FAILURE);
+    }
+
+    int bitmap_size_bytes = (int)ceil((double)super_block.blocks_count / 8.0);
+
+    void *bitmap_data = mmap(NULL, bitmap_size_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, file_descriptor_bitmap, 0);
+    if (bitmap_data == MAP_FAILED)
+    {
+        log_error(logger, "Error al mapear el bitmap existente en memoria.");
+        close(file_descriptor_bitmap);
+        exit(EXIT_FAILURE);
+    }
+    t_bitarray *bitarray = bitarray_create_with_mode(bitmap_data, bitmap_size_bytes, LSB_FIRST);
+    log_info(logger, "Bitmap existente mapeado correctamente.");
+
+    //desmapearlo y cerrarlo aca?
+    bitarray_destroy(bitarray);
+    munmap(bitmap_data, bitmap_size_bytes);
+    fclose(bitmap_file);
+    //chusmeemos esto, pongamonos de acuerdo :))
 }
