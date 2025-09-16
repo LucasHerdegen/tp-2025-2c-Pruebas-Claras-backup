@@ -42,7 +42,7 @@ static void *handle_conexion_worker(void *arg)
     Worker *worker = buscar_o_crear_worker(id_worker, socket_worker_cliente);
     pthread_mutex_unlock(&mutex_workers);
 
-    log_info(logger, "Worker [%d] conectado.", id_worker);
+    log_info(logger, "## Se conecta el Worker [#%d] - Cantidad de Workers: [%d]", id_worker, list_size(lista_workers));
 
     handle_operaciones_worker(worker);
 
@@ -104,19 +104,95 @@ static void handle_operaciones_worker(Worker *worker)
         switch (cod_op_worker)
         {
         case CREATE:
+        {
+            RespuestaOperacionFS response = manejar_operacion_fs(CREAR_FILE, "", "", -1, NULL, 0);
+            if (response == OPERACION_OK)
+            {
+                log_info(logger, "## Query ID: [%d] - File Creado [%s:%s]", 0, "FILE", "TAG");
+            }
+            else
+            {
+                log_error(logger, "Error al crear archivo por el worker '%d': %d", worker->id, response);
+            }
+            break;
+        }
         case TRUNCATE:
+        {
+            RespuestaOperacionFS response = manejar_operacion_fs(TRUNCAR_FILE, "", "", -1, NULL, 0);
+            if (response == OPERACION_OK)
+            {
+                log_info(logger, "## Query ID: [%d] - File Truncado [%s:%s] - Tamaño: [%d]", 0, "FILE", "TAG", 0);
+            }
+            else
+            {
+                log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
+            }
+            break;
+        }
         case WRITE:
+        {
+            RespuestaOperacionFS response = manejar_operacion_fs(ESCRIBIR_BLOQUE, "", "", -1, NULL, 0);
+            if (response == OPERACION_OK)
+            {
+                log_info(logger, "## Query ID: [%d] - Write en File [%s:%s] - Bloque Lógico: [%d]", 0, "FILE", "TAG", 0);
+            }
+            else
+            {
+                log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
+            }
+            break;
+        }
         case READ:
+        {
+            RespuestaOperacionFS response = manejar_operacion_fs(LEER_BLOQUE, "", "", -1, NULL, 0);
+            if (response == OPERACION_OK)
+            {
+                log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, "FILE", "TAG", 0);
+            }
+            else
+            {
+                log_error(logger, "Error al leer bloque por el worker '%d': %d", worker->id, response);
+            }
+            break;
+        }
         case TAG:
+        {
+            RespuestaOperacionFS response = manejar_operacion_fs(TAG_FILE, "", "", -1, NULL, 0);
+            if (response == OPERACION_OK)
+            {
+                log_info(logger, "## Query ID: [%d] - Tag Creado [%s:%s]", 0, "FILE", "TAG");
+            }
+            else
+            {
+                log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker->id, response);
+            }
+            break;
+        }
         case COMMIT:
+        {
+            RespuestaOperacionFS response = manejar_operacion_fs(COMMIT_TAG, "", "", -1, NULL, 0);
+            if (response == OPERACION_OK)
+            {
+                log_info(logger, "## Query ID: [%d] - Commit en File [%s:%s]", 0, "FILE", "TAG");
+            }
+            else
+            {
+                log_error(logger, "Error al commitear tag por el worker '%d': %d", worker->id, response);
+            }
+            break;
+        }
         case FLUSH:
+        {
+            // Aca se manejarían las operaciones específicas del worker
+            log_info(logger, "Operación %d recibida del worker '%d'", cod_op_worker, worker->id);
+            break;
+        }
         case DELETE:
             // Aca se manejarían las operaciones específicas del worker
             log_info(logger, "Operación %d recibida del worker '%d'", cod_op_worker, worker->id);
         case ERROR:
         case -1:
         {
-            log_error(logger, "Se desconectó el worker '%d' (Socket: %d).", worker->id, worker->socket);
 
             pthread_mutex_lock(&mutex_workers);
             for (int i = 0; i < list_size(lista_workers); i++)
@@ -130,6 +206,8 @@ static void handle_operaciones_worker(Worker *worker)
                 }
             }
             pthread_mutex_unlock(&mutex_workers);
+
+            log_error(logger, "## Se desconecta el Worker [#%d] - Cantidad de Workers: [%d]", worker->id, list_size(lista_workers));
 
             liberar_conexion(worker->socket);
             return;

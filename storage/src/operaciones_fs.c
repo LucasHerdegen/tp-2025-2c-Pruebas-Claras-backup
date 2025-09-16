@@ -1,6 +1,6 @@
 #include "operaciones_fs.h"
 
-static void crear_file(char *file_name, char *initial_tag)
+static RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 {
     log_info(logger, "Creando archivo: %s con etiqueta inicial: %s", file_name, initial_tag);
 
@@ -11,7 +11,7 @@ static void crear_file(char *file_name, char *initial_tag)
     {
         log_error(logger, "Error al crear: El File '%s' ya existe.", file_name);
         free(ruta_file);
-        return;
+        return FILE_YA_EXISTE;
     }
 
     char *ruta_tag = string_from_format("%s/%s", ruta_file, initial_tag);
@@ -21,6 +21,11 @@ static void crear_file(char *file_name, char *initial_tag)
     if (mkdir(ruta_file, 0777) == -1 || mkdir(ruta_tag, 0777) == -1 || mkdir(ruta_logical_blocks, 0777) == -1)
     {
         log_error(logger, "Error al crear la estructura de directorios para %s. Error: %s", file_name, strerror(errno));
+        free(ruta_file);
+        free(ruta_tag);
+        free(ruta_logical_blocks);
+        free(ruta_metadata);
+        return ESPACIO_INSUFICIENTE;
     }
     else
     {
@@ -34,6 +39,11 @@ static void crear_file(char *file_name, char *initial_tag)
         else
         {
             log_error(logger, "No se pudo crear el archivo metadata.config. Error: %s", strerror(errno));
+            free(ruta_file);
+            free(ruta_tag);
+            free(ruta_logical_blocks);
+            free(ruta_metadata);
+            return ERROR_DESCONOCIDO;
         }
     }
 
@@ -41,73 +51,157 @@ static void crear_file(char *file_name, char *initial_tag)
     free(ruta_tag);
     free(ruta_logical_blocks);
     free(ruta_metadata);
+    return OPERACION_OK;
 }
 
-static void truncar_archivo(int size)
+static RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, int new_size)
 {
+    log_info(logger, "Iniciando truncado de '%s:%s' a %d bytes.", file_name, tag, new_size);
+
+    METADATA *metadata = cargar_metadata(file_name, tag);
+    if (metadata == NULL)
+    {
+        log_error(logger, "Truncado fallido: No se pudo encontrar el File:Tag '%s:%s'.", file_name, tag);
+        return FILE_INEXISTENTE;
+    }
+
+    // validacion: no se puede truncar un archivo confirmado
+    if (metadata->estado == COMMITED)
+    {
+        log_error(logger, "Truncado fallido: El Tag '%s:%s' está en estado COMMITED.", file_name, tag);
+        destruir_metadata(metadata);
+        return ESCRITURA_NO_PERMITIDA;
+    }
+
+    // validacion: El nuevo tamaño debe ser multiplo del tamanio de bloque
+    if (new_size % super_block.block_size != 0)
+    {
+        log_error(logger, "Truncado fallido: El tamaño %d no es multiplo de %d.", new_size, super_block.block_size);
+        destruir_metadata(metadata);
+        return LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+    }
+
+    int current_size = metadata->tamanio;
+    int current_blocks = current_size / super_block.block_size;
+    int target_blocks = new_size / super_block.block_size;
+
+    if (target_blocks > current_blocks)
+    {
+        log_info(logger, "Agrandando de %d a %d bloques.", current_blocks, target_blocks);
+        char *path_bloque_fisico_cero = generar_path_bloque_fisico(0);
+
+        for (int i = current_blocks; i < target_blocks; i++)
+        {
+            char *path_nuevo_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
+
+            if (link(path_bloque_fisico_cero, path_nuevo_bloque_logico) != 0)
+            {
+                log_error(logger, "Error creando hard link para bloque logico %d. Error: %s", i, strerror(errno));
+                break;
+            }
+
+            list_add(metadata->bloques, (void *)0);
+            sleep(config_storage.retardo_acceso_a_bloque / 1000); // Retardo por acceso a bloque
+            free(path_nuevo_bloque_logico);
+        }
+        free(path_bloque_fisico_cero);
+    }
+    else if (target_blocks < current_blocks)
+    {
+        log_info(logger, "Achicando de %d a %d bloques.", current_blocks, target_blocks);
+
+        for (int i = current_blocks - 1; i >= target_blocks; i--)
+        {
+            int id_bloque_fisico = (int)list_get(metadata->bloques, i);
+            char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
+            char *path_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
+
+            struct stat info_bloque;
+            if (stat(path_bloque_fisico, &info_bloque) == 0)
+            {
+                int link_count = info_bloque.st_nlink;
+                if (remove(path_bloque_logico) == 0 && link_count == 1 && id_bloque_fisico != 0)
+                {
+                    // Si era el ultimo link y no es el bloque 0, se libera en el bitmap.
+                    liberar_bloque_en_bitmap(id_bloque_fisico);
+                }
+            }
+
+            list_remove(metadata->bloques, i);
+            sleep(config_storage.retardo_acceso_a_bloque / 1000); // Retardo por acceso a bloque
+            free(path_bloque_fisico);
+            free(path_bloque_logico);
+        }
+    }
+
+    metadata->tamanio = new_size;
+    escribir_metadata(file_name, tag, metadata); // Actualiza el metadata.config
+
+    log_info(logger, "Truncado de '%s:%s' finalizado. Nuevo tamanio: %d bytes.", file_name, tag, new_size);
+
+    destruir_metadata(metadata);
+    return OPERACION_OK;
 }
 
-static void tag_file()
+static RespuestaOperacionFS tag_file()
 {
+    return ERROR_DESCONOCIDO;
 }
 
-static void commit_tag(char *file_name, char *tag)
+static RespuestaOperacionFS commit_tag(char *file_name, char *tag)
 {
+    return ERROR_DESCONOCIDO;
 }
 
-static void escribir_bloque(char *file_name, char *tag, void *data)
+static RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data)
 {
+    return ERROR_DESCONOCIDO;
 }
 
-static void leer_bloque(char *file_name, char *tag, int bloque_logico)
+static RespuestaOperacionFS leer_bloque(char *file_name, char *tag, int bloque_logico)
 {
+    return ERROR_DESCONOCIDO;
 }
 
-static void eliminar_tag(char *file_name, char *tag)
+static RespuestaOperacionFS eliminar_tag(char *file_name, char *tag)
 {
+    return ERROR_DESCONOCIDO;
 }
 
-void manejar_operacion_fs(OperacionFS operacion, char *file_name, char *tag, int bloque_logico, void *data, int size)
+RespuestaOperacionFS manejar_operacion_fs(OperacionFS operacion, char *file_name, char *tag, int bloque_logico, void *data, int size)
 {
+    RespuestaOperacionFS response = ERROR_DESCONOCIDO;
+    // Sleep obligatorio por consigna
+    sleep(config_storage.retardo_operaciones / 1000);
+
     pthread_mutex_lock(&mutex_filesystem_ops);
     switch (operacion)
     {
     case CREAR_FILE:
-        crear_file(file_name, tag);
+        response = crear_file(file_name, tag);
         break;
     case TRUNCAR_FILE:
-
-        truncar_archivo(size);
-
+        response = truncar_archivo(file_name, tag, size);
         break;
     case TAG_FILE:
-
-        tag_file();
-
+        response = tag_file();
         break;
     case COMMIT_TAG:
-
-        commit_tag(file_name, tag);
-
+        response = commit_tag(file_name, tag);
         break;
     case ESCRIBIR_BLOQUE:
-
-        escribir_bloque(file_name, tag, data);
-
+        response = escribir_bloque(file_name, tag, data);
         break;
     case LEER_BLOQUE:
-
-        leer_bloque(file_name, tag, bloque_logico);
-
+        response = leer_bloque(file_name, tag, bloque_logico);
         break;
     case ELIMINAR_TAG:
-
-        eliminar_tag(file_name, tag);
-
+        response = eliminar_tag(file_name, tag);
         break;
     default:
         log_error(logger, "Operación no reconocida.");
         break;
     }
     pthread_mutex_unlock(&mutex_filesystem_ops);
+    return response;
 }

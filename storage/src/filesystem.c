@@ -33,6 +33,8 @@ void inicializar_filesystem()
     {
         cargar_filesystem_preexistente();
     }
+
+    cargar_bitmap_en_memoria();
 }
 
 void limpiar_directorio()
@@ -128,6 +130,34 @@ void crear_estructuras()
     fclose(blocks_hash_file);
 
     log_info(logger, "Estructuras creadas exitosamente.");
+}
+
+void cargar_bitmap_en_memoria()
+{
+    log_info(logger, "Mapeando el bitmap en memoria...");
+
+    FILE *bitmap_file = fopen(rutas_storage.ruta_bitmap, "r+");
+    if (bitmap_file == NULL)
+    {
+        log_error(logger, "Error al abrir el archivo de bitmap.");
+        exit(EXIT_FAILURE);
+    }
+
+    int fd = fileno(bitmap_file);
+
+    struct stat info_archivo;
+    fstat(fd, &info_archivo);
+    g_bitmap_size_bytes = info_archivo.st_size;
+
+    g_bitmap_data = mmap(NULL, g_bitmap_size_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+
+    if (g_bitmap_data == MAP_FAILED)
+    {
+        log_error(logger, "Error al mapear el bitmap en memoria.");
+        exit(EXIT_FAILURE);
+    }
+
+    fclose(bitmap_file);
 }
 
 void inicializar_bitmap()
@@ -282,7 +312,7 @@ void cargar_filesystem_preexistente()
 
 void hashear_bloques()
 {
-    FILE* hash_index = fopen(rutas_storage.ruta_blocks_hash_index, "w");
+    FILE *hash_index = fopen(rutas_storage.ruta_blocks_hash_index, "w");
     if (!hash_index)
     {
         log_error(logger, "No se pudo abrir blocks_hash_index.config para escritura.");
@@ -294,14 +324,13 @@ void hashear_bloques()
     for (int i = 0; i < super_block.blocks_count; i++)
     {
         int size_ruta_bloque = snprintf(NULL, 0, "%s/block%0*d.dat", rutas_storage.ruta_physical_blocks, digitos_por_bloque, i);
-        char* ruta_bloque = malloc(size_ruta_bloque + 1);
+        char *ruta_bloque = malloc(size_ruta_bloque + 1);
         snprintf(ruta_bloque, size_ruta_bloque + 1, "%s/block%0*d.dat", rutas_storage.ruta_physical_blocks, digitos_por_bloque, i);
 
-
-        FILE* bloque_fisico = fopen(ruta_bloque, "rb");
-        if(!bloque_fisico)
+        FILE *bloque_fisico = fopen(ruta_bloque, "rb");
+        if (!bloque_fisico)
         {
-            log_error (logger, "No se pudo abrir el bloque: %s", ruta_bloque);
+            log_error(logger, "No se pudo abrir el bloque: %s", ruta_bloque);
             free(ruta_bloque);
             continue;
         }
@@ -310,11 +339,11 @@ void hashear_bloques()
         long block_size = ftell(bloque_fisico);
         rewind(bloque_fisico);
 
-        void* contenido_bloque = malloc(block_size);
+        void *contenido_bloque = malloc(block_size);
         fread(contenido_bloque, 1, block_size, bloque_fisico);
         fclose(bloque_fisico);
 
-        char* hash_bloque_fisico = crypto_md5(contenido_bloque, block_size);
+        char *hash_bloque_fisico = crypto_md5(contenido_bloque, block_size);
 
         fprintf(hash_index, "%s=block%0*d\n", hash_bloque_fisico, digitos_por_bloque, i);
 
@@ -324,6 +353,5 @@ void hashear_bloques()
     }
 
     fclose(hash_index);
-    log_info(logger,"Archivo blocks_hash_index.config generado correctamente.");
-    
+    log_info(logger, "Archivo blocks_hash_index.config generado correctamente.");
 }

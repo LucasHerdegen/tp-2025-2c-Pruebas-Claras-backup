@@ -37,6 +37,18 @@ typedef enum
     ELIMINAR_TAG
 } OperacionFS;
 
+typedef enum
+{
+    OPERACION_OK,
+    FILE_YA_EXISTE,
+    FILE_INEXISTENTE,
+    TAG_INEXISTENTE,
+    ESPACIO_INSUFICIENTE,
+    ESCRITURA_NO_PERMITIDA,
+    LECTURA_O_ESCRITURA_FUERA_DE_LIMITE,
+    ERROR_DESCONOCIDO
+} RespuestaOperacionFS;
+
 typedef struct
 {
     char *ruta_physical_blocks;
@@ -54,5 +66,8 @@ extern pthread_mutex_t mutex_workers;
 
 extern t_list *lista_workers;
 extern t_log *logger;
+
+extern void *g_bitmap_data;
+extern int g_bitmap_size_bytes;
 
 #endif

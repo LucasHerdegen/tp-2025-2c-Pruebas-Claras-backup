@@ -12,6 +12,8 @@ void crear_estructuras();
 
 void inicializar_bitmap();
 
+void cargar_bitmap_en_memoria();
+
 void eliminar_directorio_recursivamente(const char *path);
 
 void crear_bloques_fisicos();
