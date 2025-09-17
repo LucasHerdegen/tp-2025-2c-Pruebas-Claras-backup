@@ -51,6 +51,12 @@ typedef enum
 
 typedef struct
 {
+    void *contenido;
+    RespuestaOperacionFS res_cod_op;
+} RespuestaLecturaFS;
+
+typedef struct
+{
     char *ruta_physical_blocks;
     char *ruta_files;
     char *ruta_bitmap;

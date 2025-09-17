@@ -7,7 +7,7 @@ static char *lista_a_string(t_list *lista_bloques)
 
     for (int i = 0; i < list_size(lista_bloques); i++)
     {
-        int id_bloque = (int)(intptr_t)list_get(lista_bloques, i);
+        int id_bloque = *(int *)list_get(lista_bloques, i);
         char *id_str = string_itoa(id_bloque);
         string_append(&string_bloques, id_str);
 
@@ -82,7 +82,9 @@ METADATA *cargar_metadata(char *nombre_file, char *tag)
 
     for (int i = 0; bloques_array_str[i] != NULL; i++)
     {
-        list_add(nueva_metadata->bloques, (void *)(intptr_t)atoi(bloques_array_str[i]));
+        int *id_bloque = malloc(sizeof(int));
+        *id_bloque = atoi(bloques_array_str[i]);
+        list_add(nueva_metadata->bloques, id_bloque);
     }
 
     string_array_destroy(bloques_array_str);

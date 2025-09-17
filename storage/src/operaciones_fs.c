@@ -170,7 +170,7 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag)
 
     for (int i = 0; i < list_size(metadata->bloques); i++)
     {
-        int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, i);
+        int id_bloque_fisico_actual = *(int *)list_get(metadata->bloques, i);
 
         void *contenido = leer_contenido_bloque_fisico(id_bloque_fisico_actual);
         sleep(config_storage.retardo_acceso_a_bloque / 1000);
@@ -183,7 +183,7 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag)
             int id_bloque_existente = obtener_id_bloque_del_config(config_index, hash);
             if (id_bloque_fisico_actual != id_bloque_existente)
             {
-                list_replace(metadata->bloques, i, (void *)(intptr_t)id_bloque_existente);
+                list_replace(metadata->bloques, i, &id_bloque_existente);
                 liberar_bloque_en_bitmap(id_bloque_fisico_actual);
                 log_info(logger, "Deduplicación: Bloque lógico %d reasignado de %d a %d.", i, id_bloque_fisico_actual, id_bloque_existente);
             }
@@ -212,11 +212,36 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data)
     return ERROR_DESCONOCIDO;
 }
 
-RespuestaOperacionFS leer_bloque(char *file_name, char *tag, int bloque_logico)
+RespuestaLecturaFS leer_bloque(char *file_name, char *tag, int bloque_logico)
 {
-    char *ruta_bloque = generar_path_bloque_logico(file_name, tag, bloque_logico);
+    RespuestaLecturaFS respuesta;
+    respuesta.res_cod_op = ERROR_DESCONOCIDO;
+    respuesta.contenido = NULL;
+    sleep(config_storage.retardo_acceso_a_bloque / 1000);
 
-    return ERROR_DESCONOCIDO;
+    METADATA *metadata = cargar_metadata(file_name, tag);
+
+    if (metadata == NULL)
+    {
+        respuesta.res_cod_op = FILE_INEXISTENTE;
+        return respuesta;
+    }
+
+    if (bloque_logico < 0 || bloque_logico >= list_size(metadata->bloques))
+    {
+        destruir_metadata(metadata);
+        respuesta.res_cod_op = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+        return respuesta;
+    }
+
+    int id_bloque_fisico = *(int *)list_get(metadata->bloques, bloque_logico);
+
+    respuesta.res_cod_op = OPERACION_OK;
+    respuesta.contenido = leer_contenido_bloque_fisico(id_bloque_fisico);
+
+    destruir_metadata(metadata);
+
+    return respuesta;
 }
 
 RespuestaOperacionFS eliminar_tag(char *file_name, char *tag)
