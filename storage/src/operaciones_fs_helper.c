@@ -1,5 +1,64 @@
 #include "operaciones_fs_helper.h"
 
+void *leer_contenido_bloque_fisico(int id_bloque_fisico)
+{
+    char *path_bloque = generar_path_bloque_fisico(id_bloque_fisico);
+    FILE *archivo_bloque = fopen(path_bloque, "rb");
+
+    if (archivo_bloque == NULL)
+    {
+        log_error(logger, "No se pudo abrir el bloque físico #%d para lectura.", id_bloque_fisico);
+        free(path_bloque);
+        return NULL;
+    }
+
+    void *buffer = malloc(super_block.block_size);
+    fread(buffer, super_block.block_size, 1, archivo_bloque);
+
+    fclose(archivo_bloque);
+    free(path_bloque);
+
+    return buffer;
+}
+
+int obtener_id_bloque_del_config(t_config *config, char *hash)
+{
+    char *nombre_bloque = config_get_string_value(config, hash);
+    if (nombre_bloque == NULL)
+    {
+        return -1;
+    }
+
+    int id_bloque;
+    sscanf(nombre_bloque, "block%d", &id_bloque);
+
+    return id_bloque;
+}
+
+char *generar_nombre_bloque(int id_bloque_fisico)
+{
+    int digitos_padding = (super_block.blocks_count > 0) ? floor(log10(super_block.blocks_count)) + 1 : 1;
+
+    char *nombre_bloque = string_from_format("block%0*d", digitos_padding, id_bloque_fisico);
+
+    return nombre_bloque;
+}
+
+void agregar_linea_al_indice_en_disco(char *hash, char *nombre_bloque)
+{
+    FILE *archivo_index = fopen(rutas_storage.ruta_blocks_hash_index, "a");
+
+    if (archivo_index == NULL)
+    {
+        log_error(logger, "No se pudo abrir 'blocks_hash_index.config' para agregar una nueva entrada.");
+        return;
+    }
+
+    fprintf(archivo_index, "%s=%s\n", hash, nombre_bloque);
+
+    fclose(archivo_index);
+}
+
 char *generar_path_bloque_fisico(int id_bloque_fisico)
 {
     // Se calcula la cantidad de digitos necesarios para el padding con ceros.

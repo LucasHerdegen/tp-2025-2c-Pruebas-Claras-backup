@@ -151,7 +151,60 @@ RespuestaOperacionFS tag_file()
 
 RespuestaOperacionFS commit_tag(char *file_name, char *tag)
 {
-    return ERROR_DESCONOCIDO;
+    METADATA *metadata = cargar_metadata(file_name, tag);
+
+    if (metadata == NULL)
+    {
+        return FILE_INEXISTENTE;
+    }
+
+    if (metadata->estado == COMMITED)
+    {
+        log_info(logger, "El Tag '%s:%s' ya está commiteado. No se realiza ninguna acción.", file_name, tag);
+        destruir_metadata(metadata);
+        return OPERACION_OK;
+    }
+
+    log_info(logger, "Iniciando COMMIT para '%s:%s'...", file_name, tag);
+    t_config *config_index = config_create(rutas_storage.ruta_blocks_hash_index);
+
+    for (int i = 0; i < list_size(metadata->bloques); i++)
+    {
+        int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, i);
+
+        void *contenido = leer_contenido_bloque_fisico(id_bloque_fisico_actual);
+        sleep(config_storage.retardo_acceso_a_bloque / 1000);
+
+        char *hash = crypto_md5(contenido, super_block.block_size);
+        free(contenido);
+
+        if (config_has_property(config_index, hash))
+        {
+            int id_bloque_existente = obtener_id_bloque_del_config(config_index, hash);
+            if (id_bloque_fisico_actual != id_bloque_existente)
+            {
+                list_replace(metadata->bloques, i, (void *)(intptr_t)id_bloque_existente);
+                liberar_bloque_en_bitmap(id_bloque_fisico_actual);
+                log_info(logger, "Deduplicación: Bloque lógico %d reasignado de %d a %d.", i, id_bloque_fisico_actual, id_bloque_existente);
+            }
+        }
+        else
+        {
+            char *nombre_bloque_actual = generar_nombre_bloque(id_bloque_fisico_actual);
+            agregar_linea_al_indice_en_disco(hash, nombre_bloque_actual);
+            config_set_value(config_index, hash, nombre_bloque_actual);
+            free(nombre_bloque_actual);
+        }
+        free(hash);
+    }
+
+    metadata->estado = COMMITED;
+    escribir_metadata(file_name, tag, metadata);
+    destruir_metadata(metadata);
+    config_destroy(config_index);
+
+    log_info(logger, "COMMIT de '%s:%s' finalizado exitosamente.", file_name, tag);
+    return OPERACION_OK;
 }
 
 RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data)
@@ -161,7 +214,7 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data)
 
 RespuestaOperacionFS leer_bloque(char *file_name, char *tag, int bloque_logico)
 {
-    char* ruta_bloque = generar_path_bloque_logico(file_name, tag, bloque_logico); 
+    char *ruta_bloque = generar_path_bloque_logico(file_name, tag, bloque_logico);
 
     return ERROR_DESCONOCIDO;
 }
@@ -170,4 +223,3 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag)
 {
     return ERROR_DESCONOCIDO;
 }
-
