@@ -219,17 +219,17 @@ void execute(Instruccion inst)
 {
     t_paquete* paquete = NULL;
     int res;
+    int err;
 
     switch (inst.tipo_instruccion)
     {
-        case CREATE_FILE: /* ✅ */
+        case CREATE_FILE:
             log_info(logger, "Create");
 
             paquete = crear_paquete();
             paquete->codigo_operacion = CREATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
-            agregar_a_paquete(paquete, &(inst.tamanio), sizeof(uint32_t));
 
             res = enviar_paquete(paquete, socket_storage);
             eliminar_paquete(paquete);
@@ -240,9 +240,19 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE);
             }
 
+            err = crear_filetag(inst.archivo, inst.tag);
+
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Algo salió mal durante la creación de un archivo...Terminando,");
+                exit(EXIT_FAILURE);
+            }
+
+            log_info(logger, "FileTag creado: %s:%s", inst.archivo, inst.tag);
+
             break;
 
-        case TRUNCATE_FILE: /* ✅ */
+        case TRUNCATE_FILE:
             log_info(logger, "Truncate");
 
             paquete = crear_paquete();
@@ -263,6 +273,14 @@ void execute(Instruccion inst)
             if (res < 0)
             {
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
+                exit(EXIT_FAILURE);
+            }
+
+            err = truncate_file(inst.archivo, inst.tag, inst.tamanio);
+
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Algo salió mal durante la truncación de un archivo... Terminando.");
                 exit(EXIT_FAILURE);
             }
             

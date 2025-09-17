@@ -110,7 +110,7 @@ int find_owner_of_frame(int frame, FileTag** out_owner, uint32_t* out_page_index
     return OWNER_NOT_FOUND;
 }
 
-int select_victim_frame(void)
+int lru_select_victim_frame()
 {
     int free_frame = search_free_frame();
     if (free_frame != FREE_FRAME_NOT_FOUND) return free_frame;
@@ -191,11 +191,9 @@ FileTag* get_filetag(const char* file, const char* tag)
     return NULL;
 }
 
-int crear_filetag(const char* file, const char* tag, uint32_t size_bytes)
+int crear_filetag(const char* file, const char* tag)
 {
     if (!file || !tag) return MEMORY_INCONSISTENCY;
-
-    uint32_t total_paginas = (size_bytes == 0) ? 1 : (uint32_t)((size_bytes + tam_pagina - 1) / tam_pagina);
 
     FileTag* ft = malloc(sizeof(FileTag));
     if (!ft) return MEMORY_INCONSISTENCY;
@@ -203,9 +201,9 @@ int crear_filetag(const char* file, const char* tag, uint32_t size_bytes)
 
     ft->file = strdup(file);
     ft->tag = strdup(tag);
-    ft->size_bytes = size_bytes;
-    ft->page_count = total_paginas;
-    ft->paginas = calloc(total_paginas, sizeof(Page));
+    ft->size_bytes = 0;
+    ft->page_count = 0;
+    ft->paginas = NULL;
 
     if (!ft->paginas)
     {
@@ -215,18 +213,7 @@ int crear_filetag(const char* file, const char* tag, uint32_t size_bytes)
         return MEMORY_INCONSISTENCY;
     }
 
-    for (uint32_t p = 0; p < total_paginas; ++p)
-    {
-        ft->paginas[p].presencia = false;
-        ft->paginas[p].modificado = false;
-        ft->paginas[p].uso = false;
-        ft->paginas[p].frame_number = -1;
-        ft->paginas[p].last_used = 0;
-    }
-
     list_add(file_tags, ft);
-    log_info(logger, "FileTag creado: %s:%s size %u bytes -> %u páginas",
-             ft->file, ft->tag, ft->size_bytes, ft->page_count);
 
     return SUCCESS;
 }
@@ -262,7 +249,7 @@ int write_file(const char* file, const char* tag, uint32_t dir_base, const void*
         // Si no está en memoria, cargar/asignar frame
         if (!pg->presencia)
         {
-            int frame = select_victim_frame();
+            int frame = lru_select_victim_frame();
             if (frame == FREE_FRAME_NOT_FOUND)
             {
                 log_error(logger, "No hay frames disponibles ni se pudo reemplazar");
@@ -331,7 +318,7 @@ int read_file(const char* file, const char* tag, uint32_t dir_base, void* out_bu
         Page* pg = &ft->paginas[page_idx];
         if (!pg->presencia)
         {
-            int frame = select_victim_frame();
+            int frame = lru_select_victim_frame();
             if (frame == FREE_FRAME_NOT_FOUND)
             {
                 log_error(logger, "No hay frames para traer página");
@@ -464,4 +451,60 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number)
         log_error(logger, "flush_page: codigo inesperado de Storage: %d", cod);
         return -1;
     }
+}
+
+
+int truncate_file(const char* file, const char* tag, uint32_t size_bytes)
+{
+    if (!file || !tag) return MEMORY_INCONSISTENCY;
+
+    FileTag* ft = get_filetag(file, tag);
+    if (!ft) return OWNER_NOT_FOUND;
+
+    uint32_t new_pages = (size_bytes == 0) ? 0 : (size_bytes + tam_pagina - 1) / tam_pagina;
+
+    /* Crecimiento */
+    if (new_pages > ft->page_count)
+    {
+        ft->paginas = realloc(ft->paginas, new_pages * sizeof(Page));
+        if (!ft->paginas) return MEMORY_INCONSISTENCY;
+
+        for (uint32_t p = ft->page_count; p < new_pages; ++p)
+        {
+            ft->paginas[p].presencia = false;
+            ft->paginas[p].modificado = false;
+            ft->paginas[p].uso = false;
+            ft->paginas[p].frame_number = -1;
+            ft->paginas[p].last_used = 0;
+        }
+
+        log_info(logger, "truncate_file: %s:%s crece de %u -> %u páginas",
+            file, tag, ft->page_count, new_pages);
+    }
+    /* Reducción */
+    else if (new_pages < ft->page_count)
+    {
+        for (uint32_t p = new_pages; p < ft->page_count; ++p)
+        {
+            Page* pg = &ft->paginas[p];
+            if (pg->presencia && pg->frame_number >= 0)
+            {
+                if (pg->modificado)
+                    flush_page_to_storage(ft, p);
+
+                bitmap[pg->frame_number] = false;
+                paginas_libres++;
+            }
+        }
+
+        ft->paginas = realloc(ft->paginas, new_pages * sizeof(Page));
+
+        log_info(logger, "truncate_file: %s:%s se reduce de %u -> %u páginas",
+            file, tag, ft->page_count, new_pages);
+    }
+
+    ft->page_count = new_pages;
+    ft->size_bytes = size_bytes;
+
+    return SUCCESS;
 }

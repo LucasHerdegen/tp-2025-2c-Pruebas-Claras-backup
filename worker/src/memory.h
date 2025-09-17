@@ -43,12 +43,12 @@ byte* get_frame_ptr(int frame_num);
 
 int search_free_frame();
 
-int select_victim_frame();
+int lru_select_victim_frame();
 
 /* FileTag */
 FileTag* get_filetag(const char* file, const char* tag);
 
-int crear_filetag(const char* file, const char* tag, uint32_t size_bytes);
+int crear_filetag(const char* file, const char* tag);
 
 int find_owner_of_frame(int frame, FileTag** out_owner, uint32_t* out_page_index);
 
@@ -62,7 +62,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
 
 int flush_page_to_storage(FileTag* owner, uint32_t page_number);
 
-
+int truncate_file(const char* file, const char* tag, size_t tam_bytes);
 
 
 #endif
