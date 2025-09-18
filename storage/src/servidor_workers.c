@@ -95,7 +95,7 @@ static Worker *buscar_o_crear_worker(int id, int socket)
     return nuevo_worker;
 }
 
-static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, int worker_id)
+static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, Worker *worker)
 {
     t_paquete *res_paquete = crear_paquete();
 
@@ -111,7 +111,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, i
         if (response == OPERACION_OK)
             log_info(logger, "## Query ID: [%d] - File Creado [%s:%s]", 0, "FILE", "TAG");
         else
-            log_error(logger, "Error al crear archivo por el worker '%d': %d", worker_id, response);
+            log_error(logger, "Error al crear archivo por el worker '%d': %d", worker->id, response);
         break;
     }
     case TRUNCATE:
@@ -126,7 +126,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, i
             log_info(logger, "## Query ID: [%d] - File Truncado [%s:%s] - Tamaño: [%d]", 0, "FILE", "TAG", 0);
 
         else
-            log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker_id, response);
+            log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
 
         break;
     }
@@ -141,7 +141,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, i
         if (response == OPERACION_OK)
             log_info(logger, "## Query ID: [%d] - Write en File [%s:%s] - Bloque Lógico: [%d]", 0, "FILE", "TAG", 0);
         else
-            log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker_id, response);
+            log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
         break;
     }
     case READ:
@@ -158,7 +158,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, i
         if (response.res_cod_op == OPERACION_OK)
             log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque);
         else
-            log_error(logger, "Error al leer bloque por el worker '%d': %d", worker_id, response.res_cod_op);
+            log_error(logger, "Error al leer bloque por el worker '%d': %d", worker->id, response.res_cod_op);
 
         if (response.res_cod_op == OPERACION_OK)
         {
@@ -171,10 +171,10 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, i
         }
         else
         {
-            log_error(logger, "Error al leer bloque por el worker '%d': %d", worker_id, response.res_cod_op);
+            log_error(logger, "Error al leer bloque por el worker '%d': %d", worker->id, response.res_cod_op);
         }
 
-        enviar_paquete(paquete_respuesta, worker_socket);
+        enviar_paquete(paquete_respuesta, worker->socket);
         eliminar_paquete(paquete_respuesta);
 
         break;
@@ -186,7 +186,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, i
         if (response == OPERACION_OK)
             log_info(logger, "## Query ID: [%d] - Tag Creado [%s:%s]", 0, "FILE", "TAG");
         else
-            log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker_id, response);
+            log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker->id, response);
         break;
     }
     case COMMIT:
@@ -199,24 +199,24 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, i
         if (response == OPERACION_OK)
             log_info(logger, "## Query ID: [%d] - Commit en File:Tag [%s:%s]", 0, nombre_archivo, tag);
         else
-            log_error(logger, "Error al commitear tag por el worker '%d': %d", worker_id, response);
+            log_error(logger, "Error al commitear tag por el worker '%d': %d", worker->id, response);
         break;
     }
     case FLUSH:
     {
         // Aca se manejarían las operaciones específicas del worker
-        log_info(logger, "Operación %d recibida del worker '%d'", op, worker_id);
+        log_info(logger, "Operación %d recibida del worker '%d'", op, worker->id);
         break;
     }
     case DELETE:
         // Aca se manejarían las operaciones específicas del worker
-        log_info(logger, "Operación %d recibida del worker '%d'", op, worker_id);
+        log_info(logger, "Operación %d recibida del worker '%d'", op, worker->id);
     case ERROR:
     case -1:
         return NULL;
 
     default:
-        log_warning(logger, "Operación desconocida (%d) recibida del worker '%d'", op, worker_id);
+        log_warning(logger, "Operación desconocida (%d) recibida del worker '%d'", op, worker->id);
         break;
     }
     return res_paquete;

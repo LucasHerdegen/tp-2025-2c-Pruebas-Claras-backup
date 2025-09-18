@@ -19,33 +19,21 @@ RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
     char *ruta_logical_blocks = string_from_format("%s/logical_blocks", ruta_tag);
     char *ruta_metadata = string_from_format("%s/metadata.config", ruta_tag);
 
-    if (mkdir(ruta_file, 0777) == -1 || mkdir(ruta_tag, 0777) == -1 || mkdir(ruta_logical_blocks, 0777) == -1)
+    FILE *metadata_file = fopen(ruta_metadata, "w");
+    if (metadata_file != NULL)
     {
-        log_error(logger, "Error al crear la estructura de directorios para %s. Error: %s", file_name, strerror(errno));
+        fprintf(metadata_file, "TAMAÑO=0\nESTADO=WORK_IN_PROGRESS\nBLOCKS=[]\n");
+        fclose(metadata_file);
+        log_info(logger, "File '%s:%s' creado exitosamente.", file_name, initial_tag);
+    }
+    else
+    {
+        log_error(logger, "No se pudo crear el archivo metadata.config. Error: %s", strerror(errno));
         free(ruta_file);
         free(ruta_tag);
         free(ruta_logical_blocks);
         free(ruta_metadata);
-        return ESPACIO_INSUFICIENTE;
-    }
-    else
-    {
-        FILE *metadata_file = fopen(ruta_metadata, "w");
-        if (metadata_file != NULL)
-        {
-            fprintf(metadata_file, "TAMAÑO=0\nESTADO=WORK_IN_PROGRESS\nBLOCKS=[]\n");
-            fclose(metadata_file);
-            log_info(logger, "File '%s:%s' creado exitosamente.", file_name, initial_tag);
-        }
-        else
-        {
-            log_error(logger, "No se pudo crear el archivo metadata.config. Error: %s", strerror(errno));
-            free(ruta_file);
-            free(ruta_tag);
-            free(ruta_logical_blocks);
-            free(ruta_metadata);
-            return ERROR_DESCONOCIDO;
-        }
+        return ERROR_DESCONOCIDO;
     }
 
     free(ruta_file);

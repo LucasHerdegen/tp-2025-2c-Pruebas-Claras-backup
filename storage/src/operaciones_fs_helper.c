@@ -1,5 +1,27 @@
 #include "operaciones_fs_helper.h"
 
+int count_bloques_fisicos_libres()
+{
+    int contador_libres = 0;
+    t_bitarray *bitarray_temporal = bitarray_create_with_mode(
+        g_bitmap_data,
+        g_bitmap_size_bytes,
+        LSB_FIRST);
+
+    for (int i = 0; i < super_block.blocks_count; i++)
+    {
+        // bitarray_test_bit devuelve 'true' si el bit es 1 (ocupado)
+        if (!bitarray_test_bit(bitarray_temporal, i))
+        {
+            contador_libres++;
+        }
+    }
+
+    bitarray_destroy(bitarray_temporal);
+
+    return contador_libres;
+}
+
 void *leer_contenido_bloque_fisico(int id_bloque_fisico)
 {
     char *path_bloque = generar_path_bloque_fisico(id_bloque_fisico);
