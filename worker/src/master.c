@@ -294,7 +294,7 @@ void execute(Instruccion inst)
             log_info(logger, "Read");
             break;
 
-        case TAG_FILE: /* ✅ */
+        case TAG_FILE:
             log_info(logger, "Tag");
 
             paquete = crear_paquete();
@@ -315,7 +315,7 @@ void execute(Instruccion inst)
 
             break;
 
-        case COMMIT_FILE: /* ✅ */
+        case COMMIT_FILE:
             log_info(logger, "Commit");
 
             paquete = crear_paquete();
@@ -338,7 +338,7 @@ void execute(Instruccion inst)
             log_info(logger, "Flush");
             break;
 
-        case DELETE_FILE: /* ✅ */
+        case DELETE_FILE:
             log_info(logger, "Delete");
 
             paquete = crear_paquete();
@@ -357,7 +357,7 @@ void execute(Instruccion inst)
             
             break;
 
-        case END_FILE: /* ✅ */
+        case END_FILE:
             log_info(logger, "End");
             hay_que_ejecutar = false;
             break;

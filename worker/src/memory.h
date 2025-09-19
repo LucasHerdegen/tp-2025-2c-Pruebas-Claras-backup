@@ -62,7 +62,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
 
 int flush_page_to_storage(FileTag* owner, uint32_t page_number);
 
-int truncate_file(const char* file, const char* tag, size_t tam_bytes);
+int truncate_file(const char* file, const char* tag, uint32_t size_bytes);
 
 
 #endif
