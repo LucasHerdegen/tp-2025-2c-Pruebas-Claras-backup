@@ -8,7 +8,7 @@ int main(int argc, char *argv[])
         exit(EXIT_FAILURE);
     }
 
-    fprintf(stderr, "Hola xd %d", 4);
+    fprintf(stderr, "Hola xd %d", 44);
 
     char *config_file = strdup(argv[1]);
     uint32_t id = (uint32_t)atoi(argv[2]);
