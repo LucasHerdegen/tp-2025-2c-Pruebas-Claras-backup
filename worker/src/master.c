@@ -30,13 +30,19 @@ void* registrar_interrupciones()
                 master_data = recibir_paquete(socket_master_interrupt);
                 uint32_t qid = *(uint32_t*)list_get(master_data, 0);
                 log_info(logger, "## Query %u: Desalojada por pedido del Master", qid);
+                list_destroy_and_destroy_elements(master_data, free);
+
                 break;
+                
             case -1:
                 log_error(logger, "Master se desconectó... Terminando Worker.");
                 exit(EXIT_FAILURE);
+
                 break;
+
             default:
                 log_warning(logger, "????");
+
                 break;
         }
     }
@@ -91,6 +97,7 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
         if (hay_interrupcion)
         {
             hay_que_ejecutar = false;
+            hay_interrupcion = false;
         }
 
         pc++;
@@ -225,7 +232,7 @@ void execute(Instruccion inst)
     {
         case CREATE_FILE:
             log_info(logger, "Create");
-
+/*
             paquete = crear_paquete();
             paquete->codigo_operacion = CREATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -249,12 +256,12 @@ void execute(Instruccion inst)
             }
 
             log_info(logger, "FileTag creado: %s:%s", inst.archivo, inst.tag);
-
+*/
             break;
 
         case TRUNCATE_FILE:
             log_info(logger, "Truncate");
-
+/*
             paquete = crear_paquete();
             paquete->codigo_operacion = TRUNCATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -283,7 +290,7 @@ void execute(Instruccion inst)
                 log_error(logger, "Algo salió mal durante la truncación de un archivo... Terminando.");
                 exit(EXIT_FAILURE);
             }
-            
+*/            
             break;
 
         case WRITE_FILE:
@@ -296,7 +303,7 @@ void execute(Instruccion inst)
 
         case TAG_FILE:
             log_info(logger, "Tag");
-
+/*
             paquete = crear_paquete();
             paquete->codigo_operacion = TAG;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -312,12 +319,12 @@ void execute(Instruccion inst)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 exit(EXIT_FAILURE);
             }
-
+*/
             break;
 
         case COMMIT_FILE:
             log_info(logger, "Commit");
-
+/*
             paquete = crear_paquete();
             paquete->codigo_operacion = COMMIT;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -331,7 +338,7 @@ void execute(Instruccion inst)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 exit(EXIT_FAILURE);
             }
-
+*/
             break;
 
         case FLUSH_FILE:
@@ -340,7 +347,7 @@ void execute(Instruccion inst)
 
         case DELETE_FILE:
             log_info(logger, "Delete");
-
+/*
             paquete = crear_paquete();
             paquete->codigo_operacion = DELETE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -354,7 +361,7 @@ void execute(Instruccion inst)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 exit(EXIT_FAILURE);
             }
-            
+*/            
             break;
 
         case END_FILE:

@@ -45,7 +45,7 @@ void* servidor_qw()
                 log_warning(logger, "Handshake desconocido");
                 liberar_conexion(socket_cliente);
                 break;
-            
+
         }
     }
 
@@ -93,11 +93,11 @@ void registrar_query_monitor(int socket_monitor)
     bool encontrado = false;
     Query* query = NULL;
 
-    for(int i = 0; i < list_size(lista_ready) && !encontrado; i++)
+    for (int i = 0; i < list_size(lista_ready) && !encontrado; i++)
     {
         Query* actual = list_get(lista_ready, i);
         
-        if(strcmp(actual->path, path) == 0)
+        if (strcmp(actual->path, path) == 0 && actual->socket_monitor == -1)
         {
             query = actual;
             encontrado = true;
@@ -109,7 +109,7 @@ void registrar_query_monitor(int socket_monitor)
     if (!encontrado)
     {
         log_error(logger, "## No se encontró la Query para el socket de monitoreo");
-        close(socket_monitor);
+        liberar_conexion(socket_monitor);
         list_destroy_and_destroy_elements(query_data, free);
         return;
     }
@@ -122,9 +122,15 @@ void registrar_query_monitor(int socket_monitor)
     marg->qid = query->qid;
         
     pthread_t thread_monitor;
-    pthread_create(&thread_monitor, NULL, monitorear_conexion_query, (void*)marg);
-    pthread_detach(thread_monitor);
-    
+
+    int res = pthread_create(&thread_monitor, NULL, monitorear_conexion_query, (void*)marg);
+    if (res != 0)
+    {
+        log_error(logger, "Fallo al crear hilo monitor");
+        exit(EXIT_FAILURE);
+    }
+
+    pthread_detach(thread_monitor); 
 
     list_destroy_and_destroy_elements(query_data, free);
 }
@@ -189,7 +195,7 @@ void registrar_worker_interrupt(int socket_worker_interrupt)
     if (!worker)
     {
         log_error(logger, "No se encontró Worker para registrar su interrupt...");
-        return;
+        exit(EXIT_FAILURE);
     }
 
     worker->socket_interrupt = socket_worker_interrupt;

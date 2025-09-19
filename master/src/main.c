@@ -23,11 +23,13 @@ void iniciar_master()
         exit(EXIT_FAILURE);
     }
 
-    config_master.puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
-    config_master.algoritmo_planificacion = config_get_string_value(config, "ALGORITMO_PLANIFICACION");
+    config_master.puerto_escucha = strdup(config_get_string_value(config, "PUERTO_ESCUCHA"));
+    config_master.algoritmo_planificacion = strdup(config_get_string_value(config, "ALGORITMO_PLANIFICACION"));
     config_master.tiempo_aging = config_get_int_value(config, "TIEMPO_AGING");
     config_master.log_level = log_level_from_string(config_get_string_value(config, "LOG_LEVEL"));
 
+    config_destroy(config);
+    
     logger = log_create("master.log", "Master", true, config_master.log_level);
 
     if (!logger)

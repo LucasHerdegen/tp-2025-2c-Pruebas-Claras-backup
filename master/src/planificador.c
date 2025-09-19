@@ -53,7 +53,7 @@ void* planificador_fifo()
             if (!worker_libre)
             {
                 log_info(logger, "[DEBUG] No hay Workers libres.");
-                sleep(1);
+                sleep(3);
                 continue;
             } 
 
@@ -70,7 +70,10 @@ void* planificador_fifo()
             int res = pthread_create(&hilo_ejecutor, NULL, gestionar_ejecucion, (void*)ejecucion);
             
             if (res != 0)
+            {
                 log_error(logger, "Bro?");
+                exit(EXIT_FAILURE);     
+            }
             
             pthread_detach(hilo_ejecutor);
         }
@@ -108,7 +111,7 @@ Worker* buscar_worker_libre()
 
 void* gestionar_ejecucion(void* arg)
 {
-    Ejecucion* ejecucion = (Ejecucion*) arg;
+    Ejecucion* ejecucion = (Ejecucion*)arg;
     Worker* worker = ejecucion->worker;
     Query* query = ejecucion->query;
     int res;
@@ -216,8 +219,6 @@ void* gestionar_ejecucion(void* arg)
 
             log_info(logger, "## Se terminó la Query %u en el Worker %u", query->qid, worker->id);
 
-            // liberar_query(actual);
-
             break;
 
             case LECTURA_QUERY:
@@ -229,16 +230,8 @@ void* gestionar_ejecucion(void* arg)
                 log_error(logger, "Paquete vacio por parte de Worker");
                 break;
             }
-            // if (!esta_conectado(query->socket))
-            // {
-            //     gestionar_desconexion_query(query, true);
-            //     worker->ocupado = false;
-            //     worker->query_asociada = NULL;
-                
-            //     return NULL;
-            // }
 
-            char* lectura = strdup(list_get(worker_data, 0));
+            char* lectura = strdup((char*)list_get(worker_data, 0));
             list_destroy_and_destroy_elements(worker_data, free);
 
             paquete = crear_paquete();
