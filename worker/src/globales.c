@@ -8,6 +8,7 @@ int socket_master_interrupt;
 int socket_storage;
 bool hay_que_ejecutar = false;
 bool hay_interrupcion = false;
+bool end = false;
 uint32_t tam_pagina;
 
 char* format_path(char *path, char *file_name)

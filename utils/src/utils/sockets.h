@@ -51,7 +51,8 @@ typedef enum
 	HANDSHAKE_MASTER_QUERY_MONITOR,
 	LECTURA_ARCHIVO,
 	FINALIZACION,
-	EJECUCION
+	EJECUCION,
+	DESALOJO
 } op_code_master_query;
 
 typedef enum

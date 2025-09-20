@@ -245,6 +245,8 @@ void* gestionar_ejecucion(void* arg)
             {
                 gestionar_desconexion_query(query, false);
                 desocupar_worker(worker);
+
+                return NULL;
             }
 
             log_info(logger,
@@ -252,6 +254,57 @@ void* gestionar_ejecucion(void* arg)
                 query->qid, worker->id);
 
             break;
+
+            case DESALOJO_QUERY:
+
+            hay_que_finalizar = true;
+
+            worker_data = recibir_paquete(worker->socket_escucha);
+            uint32_t pc_nuevo = *(uint32_t*)list_get(worker_data, 0);
+            
+            paquete = crear_paquete();
+            paquete->codigo_operacion = DESALOJO;
+            agregar_a_paquete(paquete, &pc_nuevo, sizeof(uint32_t));
+
+            res = enviar_paquete(paquete, query->socket_escucha);
+            eliminar_paquete(paquete);
+
+            if (res < 0)
+            {
+                gestionar_desconexion_query(query, false);
+                desocupar_worker(worker);
+            }
+
+            desocupar_worker(worker);
+
+            pthread_mutex_lock(&mutex_exec);
+            
+            bool encontrado_2 = false;
+            Query* actual_2 = NULL;
+
+            for (int i = 0; i < list_size(lista_exec) && !encontrado_2; i++)
+            {
+                actual_2 = list_get(lista_exec, i);
+
+                if (query->qid == actual_2->qid)
+                {
+                    encontrado_2 = true;
+                    list_remove(lista_exec, i);
+                }
+            }
+
+            pthread_mutex_unlock(&mutex_exec);
+
+            if (!encontrado_2)
+                log_error(logger, "????");
+
+            query->estado = READY;
+            query->pc = pc_nuevo;
+            query->tiempo_espera = temporal_create();
+
+            pthread_mutex_lock(&mutex_ready);
+            list_add(lista_ready, query);
+            pthread_mutex_unlock(&mutex_ready);
 
             case -1:
 

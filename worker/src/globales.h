@@ -25,6 +25,7 @@ extern int socket_storage;
 extern uint32_t tam_pagina;
 extern bool hay_que_ejecutar;
 extern bool hay_interrupcion;
+extern bool end;
 
 char* format_path(char *path, char *file_name);
 

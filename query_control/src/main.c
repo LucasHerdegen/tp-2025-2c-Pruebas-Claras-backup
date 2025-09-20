@@ -101,14 +101,27 @@ int main(int argc, char* argv[])
                 log_info(logger, "## Ejecutando desde PC: %u", pc);
 
                 break;
+
+            case DESALOJO:
+                master_data = recibir_paquete(socket_datos);
+
+                uint32_t new_pc = *(uint32_t*)list_get(master_data, 0);
+
+                log_info(logger, "## Query Desalojada - PC: %u", new_pc);
+
+                break;
                 
             case -1:
                 log_error(logger, "## Query Finalizada - Desconexión Master");
+
                 terminar_query(socket_datos, socket_monitor, config_file, query_file);
+                
                 break;
 
             default:
-                log_warning(logger, "Se recibió un mensaje desconocido de Master... Ignorando.");
+                log_warning(logger,
+                    "Se recibió un mensaje desconocido de Master... Ignorando.");
+                    
                 break;
         }
     }

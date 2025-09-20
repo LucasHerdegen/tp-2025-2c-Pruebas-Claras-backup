@@ -21,6 +21,7 @@ void* registrar_interrupciones()
 
     while (true)
     {
+        log_info(logger, "Recibiendo operación de Master");
         cod_op = recibir_operacion(socket_master_interrupt);
 
         switch (cod_op)
@@ -76,6 +77,8 @@ void manejar_master()
             log_error(logger, "## Se desconectó Master... Terminando.");
             exit(EXIT_FAILURE);
         }
+        else
+            log_error(logger, "? ? ? ? ? ? ?");
     }
 }
 
@@ -100,12 +103,26 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
             hay_interrupcion = false;
         }
 
+        if (instruccion.tipo_instruccion == END_FILE) end = true;
+
         pc++;
     }
 
     t_paquete* paquete = crear_paquete();
-    paquete->codigo_operacion = FINALIZACION_QUERY;
-    agregar_a_paquete(paquete, path, strlen(path) + 1);
+
+    if (end)
+    {
+        paquete->codigo_operacion = FINALIZACION_QUERY;
+        agregar_a_paquete(paquete, path, strlen(path) + 1);
+    }
+    else
+    {
+        paquete->codigo_operacion = DESALOJO_QUERY;
+        agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
+    }
+
     enviar_paquete(paquete, socket_master_escucha);
     eliminar_paquete(paquete);
+
+    end = false;
 }
