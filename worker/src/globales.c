@@ -26,3 +26,63 @@ char* format_path(char *path, char *file_name)
 
     return code_path;
 }
+
+char** parsear_cadena(const char* cadena, const char* delimitador, int* cantidad_tokens)
+{
+    char* copia = strdup(cadena);
+
+    if (!copia) return NULL;
+
+    int capacidad = 10;
+    char** resultado = malloc(capacidad * sizeof(char*));
+
+    if (!resultado) {
+        free(copia);
+        return NULL;
+    }
+
+    int count = 0;
+    char* token = strtok(copia, delimitador);
+
+    while (token)
+    {
+        if (count >= capacidad)
+        {
+            capacidad *= 2;
+            char** temp = realloc(resultado, capacidad * sizeof(char*));
+
+            if (!temp)
+            {
+                for (int i = 0; i < count; i++) free(resultado[i]);
+                free(resultado);
+                free(copia);
+                return NULL;
+            }
+
+            resultado = temp;
+        }
+
+        resultado[count++] = strdup(token);
+        token = strtok(NULL, delimitador);
+    }
+
+    resultado[count] = NULL;
+
+    if (cantidad_tokens)
+        *cantidad_tokens = count;
+
+    free(copia);
+    
+    return resultado;
+}
+
+void liberar_tokens(char** tokens)
+{
+    if (!tokens)
+        return;
+
+    for (int i = 0; tokens[i] != NULL; i++)
+        free(tokens[i]);
+    
+    free(tokens);
+}

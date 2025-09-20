@@ -28,4 +28,8 @@ extern bool hay_interrupcion;
 
 char* format_path(char *path, char *file_name);
 
+char** parsear_cadena(const char* cadena, const char* delimitador, int* cantidad_tokens);
+
+void liberar_tokens(char** tokens);
+
 #endif
