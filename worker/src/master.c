@@ -14,7 +14,7 @@ void iniciar_interrupt()
     pthread_detach(hilo_interrupt);
 }
 
-void* registrar_interrupciones()
+void* registrar_interrupciones(void*)
 {
     int cod_op;
     t_list* master_data;

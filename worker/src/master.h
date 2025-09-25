@@ -7,7 +7,7 @@
 
 void iniciar_interrupt();
 
-void* registrar_interrupciones();
+void* registrar_interrupciones(void*);
 
 void manejar_master();
 

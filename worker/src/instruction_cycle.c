@@ -188,6 +188,16 @@ void execute(Instruccion inst)
 
         case WRITE_FILE:
             log_info(logger, "Write");
+            
+            err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, inst.tamanio);
+            
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Ocurrio un error a la hora de escribir un archivo");
+                log_error(logger, "WRITE %s:%s %d %s", inst.archivo, inst.tag, inst.dir_base, inst.contenido);
+                exit(EXIT_FAILURE); 
+            }
+
             break;
 
         case READ_FILE:

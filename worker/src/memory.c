@@ -7,6 +7,8 @@ t_list* file_tags = NULL;
 bool* bitmap = NULL;
 static uint64_t access_counter = 0;
 
+int (*algoritmo_remplazo)();
+
 void iniciar_memoria_interna(void)
 {
     if (tam_pagina <= 0)
@@ -40,6 +42,10 @@ void iniciar_memoria_interna(void)
 
     log_info(logger, "Memoria interna inicializada: %u bytes, %u páginas de %u bytes",
              config_worker.tam_memoria, cant_paginas, tam_pagina);
+
+    if (strcmp(config_worker.algoritmo_reemplazo, "LRU"))
+        algoritmo_remplazo = lru_select_victim_frame; 
+    
 }
 
 void destruir_memoria_interna()
@@ -218,6 +224,43 @@ int crear_filetag(const char* file, const char* tag)
     return SUCCESS;
 }
 
+void page_fault(FileTag* ft, Page* pg, uint32_t page_idx)
+{
+    int frame = algoritmo_remplazo(); 
+    
+    if (frame == FREE_FRAME_NOT_FOUND)
+    {
+        log_error(logger, "No hay frames disponibles ni se pudo reemplazar");
+        return;
+    }
+    byte* dst = get_frame_ptr(frame);
+
+    if (fetch_page_from_storage(ft->file, ft->tag, page_idx, dst) != 0)
+        memset(dst, 0, tam_pagina);
+    
+
+    pg->frame_number = frame;
+    pg->presencia = true;
+    pg->modificado = false;
+    pg->uso = true;
+    pg->last_used = ++access_counter;
+}
+
+int write_page(Page* page, const byte* buffer, const uint32_t size, const uint32_t offset_in_page)
+{
+    byte* frame_ptr = get_frame_ptr(page->frame_number);
+
+    if (!frame_ptr)
+        return MEMORY_INCONSISTENCY;
+
+    memcpy(frame_ptr + offset_in_page, buffer, size);
+    page->modificado = true;
+    page->uso = true;
+    page->last_used = ++access_counter;
+
+    return 0;
+}
+
 int write_file(const char* file, const char* tag, uint32_t dir_base, const void* buffer, uint32_t buffer_size)
 {
     if (!file || !tag || !buffer) return MEMORY_INCONSISTENCY;
@@ -237,7 +280,7 @@ int write_file(const char* file, const char* tag, uint32_t dir_base, const void*
     uint32_t remaining = buffer_size;
     uint32_t logical_offset = dir_base;
 
-    while (remaining > 0)
+    while (remaining > 0) 
     {
         uint32_t page_idx = logical_offset / tam_pagina;
         uint32_t offset_in_page = logical_offset % tam_pagina;
@@ -248,38 +291,10 @@ int write_file(const char* file, const char* tag, uint32_t dir_base, const void*
 
         // Si no está en memoria, cargar/asignar frame
         if (!pg->presencia)
-        {
-            int frame = lru_select_victim_frame();
-            if (frame == FREE_FRAME_NOT_FOUND)
-            {
-                log_error(logger, "No hay frames disponibles ni se pudo reemplazar");
-                return NOT_ENOUGH_MEMORY;
-            }
-            // Si necesito traer contenido del Storage (page fault), hacerlo:
-            byte* dst = get_frame_ptr(frame);
-            // Intento traer la página desde Storage (si corresponde)
-            if (fetch_page_from_storage(ft->file, ft->tag, page_idx, dst) != 0)
-            {
-                // Si no se pudo traer, inicializo cero la página (ej.: página nueva)
-                memset(dst, 0, tam_pagina);
-            }
+            page_fault(ft, pg, page_idx);
+        
+        write_page(pg, src, can_write, offset_in_page); 
 
-            pg->frame_number = frame;
-            pg->presencia = true;
-            pg->modificado = false;
-            pg->uso = true;
-            pg->last_used = ++access_counter;
-        }
-
-        // realizar la escritura física
-        byte* frame_ptr = get_frame_ptr(pg->frame_number);
-        if (!frame_ptr) return MEMORY_INCONSISTENCY;
-        memcpy(frame_ptr + offset_in_page, src, can_write);
-        pg->modificado = true;
-        pg->uso = true;
-        pg->last_used = ++access_counter;
-
-        // avanza
         src += can_write;
         remaining -= can_write;
         logical_offset += can_write;

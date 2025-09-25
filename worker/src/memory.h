@@ -64,5 +64,8 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number);
 
 int truncate_file(const char* file, const char* tag, uint32_t size_bytes);
 
+void page_fault(FileTag* ft, Page* pg, uint32_t page_idx); 
+
+int write_page(Page* page, const byte* buffer, const uint32_t size, const uint32_t offset_in_page); 
 
 #endif
