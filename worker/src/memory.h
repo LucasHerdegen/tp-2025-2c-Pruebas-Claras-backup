@@ -68,4 +68,6 @@ void page_fault(FileTag* ft, Page* pg, uint32_t page_idx);
 
 int write_page(Page* page, const byte* buffer, const uint32_t size, const uint32_t offset_in_page); 
 
+int read_page(Page* page, byte* dst, const uint32_t size, const uint32_t offset_in_page);
+
 #endif

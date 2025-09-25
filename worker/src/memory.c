@@ -43,7 +43,7 @@ void iniciar_memoria_interna(void)
     log_info(logger, "Memoria interna inicializada: %u bytes, %u páginas de %u bytes",
              config_worker.tam_memoria, cant_paginas, tam_pagina);
 
-    if (strcmp(config_worker.algoritmo_reemplazo, "LRU"))
+    if (strcmp(config_worker.algoritmo_reemplazo, "LRU")) // TODO: Cuando se implementen los demas algoritmos se tienen que agregar los otros
         algoritmo_remplazo = lru_select_victim_frame; 
     
 }
@@ -261,6 +261,22 @@ int write_page(Page* page, const byte* buffer, const uint32_t size, const uint32
     return 0;
 }
 
+int read_page(Page* page, byte* dst, const uint32_t size, const uint32_t offset_in_page)
+{
+    byte* frame_ptr = get_frame_ptr(page->frame_number);
+    
+    if (!frame_ptr)
+        return MEMORY_INCONSISTENCY;
+    
+    memcpy(dst, frame_ptr + offset_in_page, size);
+    
+    page->uso = true;
+    page->last_used = ++access_counter;
+    
+    return 0;
+}
+
+
 int write_file(const char* file, const char* tag, uint32_t dir_base, const void* buffer, uint32_t buffer_size)
 {
     if (!file || !tag || !buffer) return MEMORY_INCONSISTENCY;
@@ -332,33 +348,10 @@ int read_file(const char* file, const char* tag, uint32_t dir_base, void* out_bu
 
         Page* pg = &ft->paginas[page_idx];
         if (!pg->presencia)
-        {
-            int frame = lru_select_victim_frame();
-            if (frame == FREE_FRAME_NOT_FOUND)
-            {
-                log_error(logger, "No hay frames para traer página");
-                return NOT_ENOUGH_MEMORY;
-            }
-            byte* frame_ptr = get_frame_ptr(frame);
-            // traer contenido desde Storage
-            if (fetch_page_from_storage(ft->file, ft->tag, page_idx, frame_ptr) != 0)
-            {
-                log_error(logger, "fetch_page_from_storage falló para %s:%s pag %u", ft->file, ft->tag, page_idx);
-                return MEMORY_INCONSISTENCY;
-            }
+            page_fault(ft, pg, page_idx);
+        
 
-            pg->frame_number = frame;
-            pg->presencia = true;
-            pg->modificado = false;
-            pg->uso = true;
-            pg->last_used = ++access_counter;
-        }
-
-        byte* frame_ptr = get_frame_ptr(pg->frame_number);
-        if (!frame_ptr) return MEMORY_INCONSISTENCY;
-        memcpy(dst, frame_ptr + offset_in_page, can_read);
-        pg->uso = true;
-        pg->last_used = ++access_counter;
+        read_page(pg, dst, can_read, offset_in_page);
 
         dst += can_read;
         remaining -= can_read;

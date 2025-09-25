@@ -189,7 +189,7 @@ void execute(Instruccion inst)
         case WRITE_FILE:
             log_info(logger, "Write");
             
-            err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, inst.tamanio);
+            err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido - 1));
             
             if (err != SUCCESS)
             {
@@ -202,6 +202,29 @@ void execute(Instruccion inst)
 
         case READ_FILE:
             log_info(logger, "Read");
+            void* buffer = malloc(inst.tamanio);
+
+            err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio);
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Ocurrio un error a la hora de leer un archivo");
+                log_error(logger, "READ %s:%s %d %d", inst.archivo, inst.tag, inst.dir_base, inst.tamanio);
+                exit(EXIT_FAILURE); 
+            }
+
+            paquete = crear_paquete();
+            paquete->codigo_operacion = LECTURA_QUERY; 
+            agregar_a_paquete(paquete, buffer, inst.tamanio);
+
+            res = enviar_paquete(paquete, socket_master_escucha); 
+            if (res < 0)
+            {
+                log_error(logger, "Se desconecto master");
+                log_error(logger, "READ %s:%s %d %d", inst.archivo, inst.tag, inst.dir_base, inst.tamanio);
+                exit(EXIT_FAILURE); 
+            }
+
+            free(buffer); 
             break;
 
         case TAG_FILE:
