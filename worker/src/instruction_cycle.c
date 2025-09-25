@@ -1,4 +1,5 @@
 #include "instruction_cycle.h"
+#include "memory.h"
 
 char* fetchear_proxima_instruccion(char* path, uint32_t pc)
 {
@@ -122,7 +123,6 @@ void execute(Instruccion inst)
     {
         case CREATE_FILE:
             log_info(logger, "Create");
-/*
             paquete = crear_paquete();
             paquete->codigo_operacion = CREATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -134,6 +134,7 @@ void execute(Instruccion inst)
             if (res < 0)
             {
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
+                log_error(logger, "CREATE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
             }
 
@@ -141,17 +142,17 @@ void execute(Instruccion inst)
 
             if (err != SUCCESS)
             {
-                log_error(logger, "Algo salió mal durante la creación de un archivo...Terminando,");
+                log_error(logger, "Ocurrio un error a la hora de crear un archivo:tag");
+                log_error(logger, "CREATE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
             }
 
             log_info(logger, "FileTag creado: %s:%s", inst.archivo, inst.tag);
-*/
+
             break;
 
         case TRUNCATE_FILE:
             log_info(logger, "Truncate");
-/*
             paquete = crear_paquete();
             paquete->codigo_operacion = TRUNCATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -170,6 +171,7 @@ void execute(Instruccion inst)
             if (res < 0)
             {
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
+                log_error(logger, "TRUNCATE %s:%s %u", inst.archivo, inst.tag, inst.tamanio); 
                 exit(EXIT_FAILURE);
             }
 
@@ -177,10 +179,11 @@ void execute(Instruccion inst)
 
             if (err != SUCCESS)
             {
-                log_error(logger, "Algo salió mal durante la truncación de un archivo... Terminando.");
+                log_error(logger, "Ocurrio un error a la hora de truncar un archivo"); 
+                log_error(logger, "TRUNCATE %s:%s %u", inst.archivo, inst.tag, inst.tamanio); 
                 exit(EXIT_FAILURE);
             }
-*/            
+
             break;
 
         case WRITE_FILE:
@@ -193,7 +196,7 @@ void execute(Instruccion inst)
 
         case TAG_FILE:
             log_info(logger, "Tag");
-/*
+
             paquete = crear_paquete();
             paquete->codigo_operacion = TAG;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -207,14 +210,15 @@ void execute(Instruccion inst)
             if (res < 0)
             {
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
+                log_error(logger, "TAG %s:%s %s:%s", inst.archivo, inst.tag, inst.archivo_destino, inst.tag_destino); 
                 exit(EXIT_FAILURE);
             }
-*/
+
             break;
 
         case COMMIT_FILE:
             log_info(logger, "Commit");
-/*
+
             paquete = crear_paquete();
             paquete->codigo_operacion = COMMIT;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -226,9 +230,10 @@ void execute(Instruccion inst)
             if (res < 0)
             {
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
+                log_error(logger, "COMMIT %s:%s", inst.archivo, inst.tag);
                 exit(EXIT_FAILURE);
             }
-*/
+
             break;
 
         case FLUSH_FILE:
@@ -237,7 +242,7 @@ void execute(Instruccion inst)
 
         case DELETE_FILE:
             log_info(logger, "Delete");
-/*
+
             paquete = crear_paquete();
             paquete->codigo_operacion = DELETE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -249,9 +254,9 @@ void execute(Instruccion inst)
             if (res < 0)
             {
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
+                log_error(logger, "DELTE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
             }
-*/            
             break;
 
         case END_FILE:
