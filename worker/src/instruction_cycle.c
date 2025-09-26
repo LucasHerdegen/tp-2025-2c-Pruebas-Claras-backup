@@ -162,7 +162,8 @@ void execute(Instruccion inst)
             if (inst.tamanio % tam_pagina != 0)
             {
                 log_warning(logger, "Tamaño a truncar no multiplo del tamaño de página");
-                break;
+                eliminar_paquete(paquete);
+                return;
             }
 
             res = enviar_paquete(paquete, socket_storage);
@@ -189,7 +190,7 @@ void execute(Instruccion inst)
         case WRITE_FILE:
             log_info(logger, "Write");
             
-            err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido - 1));
+            err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido));
             
             if (err != SUCCESS)
             {
@@ -207,6 +208,7 @@ void execute(Instruccion inst)
             err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio);
             if (err != SUCCESS)
             {
+                free(buffer);
                 log_error(logger, "Ocurrio un error a la hora de leer un archivo");
                 log_error(logger, "READ %s:%s %d %d", inst.archivo, inst.tag, inst.dir_base, inst.tamanio);
                 exit(EXIT_FAILURE); 
@@ -232,22 +234,27 @@ void execute(Instruccion inst)
 
             paquete = crear_paquete();
             paquete->codigo_operacion = TAG;
+
+            // origen
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
-            agregar_a_paquete(paquete, inst.archivo_destino, strlen(inst.archivo) + 1);
-            agregar_a_paquete(paquete, inst.tag_destino, strlen(inst.tag) + 1);
-            
+            // destino
+            agregar_a_paquete(paquete, inst.archivo_destino,strlen(inst.archivo_destino) + 1);
+            agregar_a_paquete(paquete, inst.tag_destino,strlen(inst.tag_destino) + 1);
+
             res = enviar_paquete(paquete, socket_storage);
             eliminar_paquete(paquete);
 
             if (res < 0)
             {
-                log_error(logger, "Se ha desconectado Storage... Terminando.");
-                log_error(logger, "TAG %s:%s %s:%s", inst.archivo, inst.tag, inst.archivo_destino, inst.tag_destino); 
+                log_error(logger,
+                    "Se ha desconectado Storage... Terminando. TAG %s:%s -> %s:%s",
+                    inst.archivo, inst.tag,
+                    inst.archivo_destino, inst.tag_destino);
                 exit(EXIT_FAILURE);
             }
-
             break;
+
 
         case COMMIT_FILE:
             log_info(logger, "Commit");
@@ -271,6 +278,16 @@ void execute(Instruccion inst)
 
         case FLUSH_FILE:
             log_info(logger, "Flush");
+
+            err = flush_file(inst.archivo, inst.tag);
+
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Error a la hora de flushear %s:%s",
+                    inst.archivo, inst.tag);
+                exit(EXIT_FAILURE);
+            }
+
             break;
 
         case DELETE_FILE:
@@ -365,4 +382,14 @@ char* convert_tipoInstruccion_to_string(TipoInstruccion tipoDeIntruccion)
         default:
             return "?";
     }
+}
+
+void destruir_instruccion(Instruccion *inst)
+{
+    if (inst->archivo) free(inst->archivo);
+    if (inst->tag) free(inst->tag);
+    if (inst->archivo_destino) free(inst->archivo_destino);
+    if (inst->tag_destino) free(inst->tag_destino);
+    if (inst->contenido) free(inst->contenido);
+
 }

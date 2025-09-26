@@ -40,4 +40,6 @@ TipoInstruccion convert_string_to_tipoInstruccion(char* cadena);
 
 char* convert_tipoInstruccion_to_string(TipoInstruccion tipoDeIntruccion);
 
+void destruir_instruccion(Instruccion* inst);
+
 #endif

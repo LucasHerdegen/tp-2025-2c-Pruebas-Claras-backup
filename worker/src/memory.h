@@ -70,4 +70,6 @@ int write_page(Page* page, const byte* buffer, const uint32_t size, const uint32
 
 int read_page(Page* page, byte* dst, const uint32_t size, const uint32_t offset_in_page);
 
+int flush_file(const char* file, const char* tag);
+
 #endif

@@ -43,8 +43,13 @@ void iniciar_memoria_interna(void)
     log_info(logger, "Memoria interna inicializada: %u bytes, %u páginas de %u bytes",
              config_worker.tam_memoria, cant_paginas, tam_pagina);
 
-    if (strcmp(config_worker.algoritmo_reemplazo, "LRU")) // TODO: Cuando se implementen los demas algoritmos se tienen que agregar los otros
-        algoritmo_remplazo = lru_select_victim_frame; 
+    if (strcmp(config_worker.algoritmo_reemplazo, "LRU") == 0)
+        algoritmo_remplazo = lru_select_victim_frame;
+    else
+    {
+        log_error(logger, "De momento no implementado.");
+        exit(EXIT_FAILURE);
+    }
     
 }
 
@@ -210,14 +215,6 @@ int crear_filetag(const char* file, const char* tag)
     ft->size_bytes = 0;
     ft->page_count = 0;
     ft->paginas = NULL;
-
-    if (!ft->paginas)
-    {
-        free(ft->file);
-        free(ft->tag);
-        free(ft);
-        return MEMORY_INCONSISTENCY;
-    }
 
     list_add(file_tags, ft);
 
@@ -415,13 +412,13 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
 // flush: escribe la página page_number del owner en Storage
 int flush_page_to_storage(FileTag* owner, uint32_t page_number)
 {
-    if (!owner) return -1;
-    if (page_number >= owner->page_count) return -1;
+    if (!owner) return OWNER_NOT_FOUND;
+    if (page_number >= owner->page_count) return MEMORY_INCONSISTENCY;
     int frame = owner->paginas[page_number].frame_number;
-    if (frame < 0) return -1;
+    if (frame < 0) return MEMORY_INCONSISTENCY;
 
     byte* src = get_frame_ptr(frame);
-    if (!src) return -1;
+    if (!src) return MEMORY_INCONSISTENCY;
 
     t_paquete* paquete = crear_paquete();
     paquete->codigo_operacion = WRITE;
@@ -513,6 +510,57 @@ int truncate_file(const char* file, const char* tag, uint32_t size_bytes)
 
     ft->page_count = new_pages;
     ft->size_bytes = size_bytes;
+
+    return SUCCESS;
+}
+
+int flush_file(const char* file, const char* tag)
+{
+    if (!file || !tag) return MEMORY_INCONSISTENCY;
+
+    FileTag* ft = get_filetag(file, tag);
+    if (!ft) return OWNER_NOT_FOUND;
+
+    t_paquete* paquete = crear_paquete();
+    paquete->codigo_operacion = FLUSH;
+
+    agregar_a_paquete(paquete, (void*)file, strlen(file) + 1);
+    agregar_a_paquete(paquete, (void*)tag, strlen(tag) + 1);
+
+    uint32_t modified_count = 0;
+    for (uint32_t i = 0; i < ft->page_count; i++)
+        if (ft->paginas[i].modificado) modified_count++;
+    agregar_a_paquete(paquete, &modified_count, sizeof(uint32_t));
+
+    for (uint32_t i = 0; i < ft->page_count; i++)
+    {
+        if (ft->paginas[i].modificado)
+        {
+            int frame = ft->paginas[i].frame_number;
+            byte* src = get_frame_ptr(frame);
+            if (!src)
+            {
+                eliminar_paquete(paquete);
+                return MEMORY_INCONSISTENCY;
+            }
+            
+            agregar_a_paquete(paquete, &i, sizeof(uint32_t));
+            agregar_a_paquete(paquete, src, tam_pagina);
+
+            ft->paginas[i].modificado = false;
+        }
+    }
+
+    int res = enviar_paquete(paquete, socket_storage);
+    eliminar_paquete(paquete);
+
+    if (res < 0)
+    {
+        log_error(logger, "Se ha desconectado Storage... Terminando.");
+        exit(EXIT_FAILURE);
+    }
+
+    log_info(logger, "FLUSH %s:%s -> %u páginas modificadas", file, tag, modified_count);
 
     return SUCCESS;
 }

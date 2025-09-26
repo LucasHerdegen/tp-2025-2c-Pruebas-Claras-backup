@@ -104,7 +104,8 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
         }
 
         if (instruccion.tipo_instruccion == END_FILE) end = true;
-
+        
+        destruir_instruccion(&instruccion);
         pc++;
     }
 
