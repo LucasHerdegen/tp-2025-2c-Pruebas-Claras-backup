@@ -304,7 +304,7 @@ void execute(Instruccion inst)
             if (res < 0)
             {
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
-                log_error(logger, "DELTE %s:%s", inst.archivo, inst.tag); 
+                log_error(logger, "DELETE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
             }
             break;

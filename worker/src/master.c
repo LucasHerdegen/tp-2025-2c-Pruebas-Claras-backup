@@ -106,6 +106,8 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
         if (instruccion.tipo_instruccion == END_FILE) end = true;
         
         destruir_instruccion(&instruccion);
+        free(instruccion_cadena);
+
         pc++;
     }
 
@@ -124,6 +126,8 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
 
     enviar_paquete(paquete, socket_master_escucha);
     eliminar_paquete(paquete);
+    
+    free(path);
 
     end = false;
 }

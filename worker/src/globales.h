@@ -23,9 +23,9 @@ extern int socket_master_escucha;
 extern int socket_master_interrupt;
 extern int socket_storage;
 extern uint32_t tam_pagina;
-extern bool hay_que_ejecutar;
-extern bool hay_interrupcion;
-extern bool end;
+_Atomic extern bool hay_que_ejecutar;
+_Atomic extern bool hay_interrupcion;
+_Atomic extern bool end;
 
 char* format_path(char *path, char *file_name);
 
