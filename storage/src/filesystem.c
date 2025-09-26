@@ -4,6 +4,9 @@ t_config *config_superblock;
 RutasStorage rutas_storage;
 SuperBlock super_block;
 
+static int crear_directorio_y_almacenar_ruta(const char* ruta_absoluta, const char* nombre_directorio, char** destino, mode_t permisos);
+static int crear_archivo_y_almacenar_ruta(const char* ruta_absoluta, const char* nombre_archivo, char** destino);
+
 void inicializar_filesystem()
 {
     if (config_storage.fresh_start)
@@ -79,55 +82,38 @@ void limpiar_directorio()
     log_info(logger, "Directorio limpio!");
 }
 
-void crear_estructuras()
+void crear_estructuras() 
 {
     log_info(logger, "Creando la estructura de archivos y directorios nativos...");
+    int res; 
 
-    int size_physical_blocks = snprintf(NULL, 0, "%s/physical_blocks", config_storage.punto_montaje);
-    rutas_storage.ruta_physical_blocks = malloc(size_physical_blocks + 1);
-    snprintf(rutas_storage.ruta_physical_blocks, size_physical_blocks + 1, "%s/physical_blocks", config_storage.punto_montaje);
-
-    int size_files = snprintf(NULL, 0, "%s/files", config_storage.punto_montaje);
-    rutas_storage.ruta_files = malloc(size_files + 1);
-    snprintf(rutas_storage.ruta_files, size_files + 1, "%s/files", config_storage.punto_montaje);
-
-    int size_bitmap = snprintf(NULL, 0, "%s/bitmap.bin", config_storage.punto_montaje);
-    rutas_storage.ruta_bitmap = malloc(size_bitmap + 1);
-    snprintf(rutas_storage.ruta_bitmap, size_bitmap + 1, "%s/bitmap.bin", config_storage.punto_montaje);
-
-    int size_blocks_hash_index = snprintf(NULL, 0, "%s/blocks_hash_index.config", config_storage.punto_montaje);
-    rutas_storage.ruta_blocks_hash_index = malloc(size_blocks_hash_index + 1);
-    snprintf(rutas_storage.ruta_blocks_hash_index, size_blocks_hash_index + 1, "%s/blocks_hash_index.config", config_storage.punto_montaje);
-
-    int res_mkdir_physical_blocks = mkdir(rutas_storage.ruta_physical_blocks, 0777);
-    if (res_mkdir_physical_blocks == -1)
+    res = crear_directorio_y_almacenar_ruta(config_storage.punto_montaje, "physical_blocks", &rutas_storage.ruta_physical_blocks, 0777);
+    if (res == -1)
     {
         log_error(logger, "Error al crear el directorio de bloques físicos.");
         exit(EXIT_FAILURE);
     }
 
-    int res_mkdir_files = mkdir(rutas_storage.ruta_files, 0777);
-    if (res_mkdir_files == -1)
+    res = crear_directorio_y_almacenar_ruta(config_storage.punto_montaje, "files", &rutas_storage.ruta_files, 0777);
+    if (res == -1)
     {
         log_error(logger, "Error al crear el directorio de archivos.");
         exit(EXIT_FAILURE);
     }
 
-    FILE *bitmap_file = fopen(rutas_storage.ruta_bitmap, "w");
-    if (bitmap_file == NULL)
+    res = crear_archivo_y_almacenar_ruta(config_storage.punto_montaje, "bitmap.bin", &rutas_storage.ruta_bitmap);
+    if (res == -1)
     {
         log_error(logger, "Error al crear el archivo de bitmap.");
         exit(EXIT_FAILURE);
     }
-    fclose(bitmap_file);
 
-    FILE *blocks_hash_file = fopen(rutas_storage.ruta_blocks_hash_index, "w");
-    if (blocks_hash_file == NULL)
+    res = crear_archivo_y_almacenar_ruta(config_storage.punto_montaje, "blocks_hash_index.config", &rutas_storage.ruta_blocks_hash_index);
+    if (res == -1)
     {
         log_error(logger, "Error al crear el archivo de índice de bloques.");
         exit(EXIT_FAILURE);
     }
-    fclose(blocks_hash_file);
 
     log_info(logger, "Estructuras creadas exitosamente.");
 }
@@ -391,4 +377,34 @@ void abrir_bitmap_existente()
     munmap(bitmap_data, bitmap_size_bytes);
     fclose(bitmap_file);
     //chusmeemos esto, pongamonos de acuerdo :))
+}
+
+static int crear_directorio_y_almacenar_ruta(const char* ruta_absoluta, const char* nombre_directorio, char** destino, mode_t permisos)
+{
+    *destino = string_from_format("%s/%s", ruta_absoluta, nombre_directorio);
+    
+    if (*destino == NULL)
+        return -1; 
+
+    int respuesta = mkdir(*destino, permisos);
+    
+    return respuesta; 
+}
+
+
+static int crear_archivo_y_almacenar_ruta(const char* ruta_absoluta, const char* nombre_archivo, char** destino)
+{
+    *destino = string_from_format("%s/%s", ruta_absoluta, nombre_archivo);
+
+    if (destino == NULL)
+        return -1;
+
+    FILE* file = fopen(*destino, "w");
+    
+    if (file == NULL)
+        return -1;
+
+    fclose(file);
+    
+    return 0;
 }

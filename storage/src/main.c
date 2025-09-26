@@ -45,7 +45,7 @@ int main(int argc, char *argv[])
 
     inicializar_filesystem();
 
-    // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE
+    // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE 
     lanzar_servidor_workers();
 
     while (1)

@@ -1,5 +1,12 @@
 #include "servidor_workers.h"
 
+
+static void enviar_tam_bloque(int worker_socket);
+static void *handle_conexion_worker(void *arg);
+static void *servidor_workers(void *args);
+static Worker *buscar_o_crear_worker(int id, int socket);
+static void handle_operaciones_worker(Worker *worker);
+
 static void enviar_tam_bloque(int worker_socket)
 {
     t_paquete *paquete = crear_paquete();
@@ -251,7 +258,7 @@ static void handle_operaciones_worker(Worker *worker)
 
         t_list *data = recibir_paquete(worker->socket);
 
-        t_paquete *res_paquete = trigger_operaciones(cod_op_worker, data, worker->id);
+        t_paquete *res_paquete = trigger_operaciones(cod_op_worker, data, worker);
 
         sleep(config_storage.retardo_operaciones / 1000);
 
