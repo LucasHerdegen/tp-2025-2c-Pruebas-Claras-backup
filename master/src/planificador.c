@@ -112,8 +112,37 @@ void* planificador_prioridades()
 
             if (!worker_libre)
             {
-                // Ojo!!!! Considerar desalojo <==
-                continue;
+                Query* actual = NULL;
+                bool desalojado = false;
+
+                pthread_mutex_lock(&mutex_exec);
+                for (int i = 0; i < list_size(lista_exec) && !desalojado; i++)
+                {
+                    actual = list_get(lista_exec, i);
+                    if (query->prioridad < actual->prioridad)
+                    {
+                        pthread_mutex_lock(&mutex_workers);
+                        worker_libre = buscar_worker_por_query(actual);
+                        pthread_mutex_unlock(&mutex_workers);
+
+                        if (!worker_libre)
+                            log_error(logger, "What da hell o ma ga yei yei yei");
+                        
+                        t_paquete* paquete = crear_paquete();
+                        paquete->codigo_operacion = DESALOJO_QUERY;
+                        agregar_a_paquete(paquete, &(actual->qid), sizeof(uint32_t));
+                        enviar_paquete(paquete, worker_libre->socket_interrupt);
+                        eliminar_paquete(paquete);
+
+                        desocupar_worker(worker_libre);
+
+                        desalojado = true;
+                    }
+                }
+                pthread_mutex_unlock(&mutex_exec);
+
+                if (!desalojado)
+                    continue;
             }
 
             int idx = -1;
@@ -460,7 +489,8 @@ void gestionar_desconexion_query(Query* query, bool notifico_a_query)
             enviar_paquete(paquete, worker_actual->socket_interrupt);
             eliminar_paquete(paquete);
 
-            worker_actual->ocupado = false;
+            desocupar_worker(worker_actual);
+            // worker_actual->ocupado = false;
         }
     }
 
@@ -574,4 +604,19 @@ void* comparador_prioridades(void* a, void* b)
     Query* query_1 = (Query*) a;
     Query* query_2 = (Query*) b;
     return query_1->prioridad < query_2->prioridad ? query_1 : query_2;
+}
+
+Worker* buscar_worker_por_query(Query* query)
+{
+    Worker* actual = NULL;
+
+    for (int i = 0; i < list_size(lista_workers); i++)
+    {
+        actual = list_get(lista_workers, i);
+
+        if (query->qid == actual->query_asociada->qid)
+            return actual;
+    }
+
+    return NULL;
 }
