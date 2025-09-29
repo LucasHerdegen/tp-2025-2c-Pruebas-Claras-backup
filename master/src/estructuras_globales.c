@@ -15,7 +15,7 @@ pthread_mutex_t mutex_exec = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_exit = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
 
-Query* buscar_query_por_qid(uint32_t qid)
+Query* buscar_query_por_qid(uint32_t qid, int* idx)
 {
     Query* actual = NULL;
 
@@ -28,6 +28,7 @@ Query* buscar_query_por_qid(uint32_t qid)
         if (actual && actual->qid == qid)
         {
             pthread_mutex_unlock(&mutex_ready);
+            if (idx) *idx = i;
             return actual;
         }
     }
@@ -42,6 +43,7 @@ Query* buscar_query_por_qid(uint32_t qid)
         if (actual && actual->qid == qid)
         {
             pthread_mutex_unlock(&mutex_exec);
+            if (idx) *idx = i;
             return actual;
         }
     }
@@ -57,6 +59,7 @@ Query* buscar_query_por_qid(uint32_t qid)
         if (actual && actual->qid == qid)
         {
             pthread_mutex_unlock(&mutex_exit);
+            if (idx) *idx = i;
             return actual;
         }
     }

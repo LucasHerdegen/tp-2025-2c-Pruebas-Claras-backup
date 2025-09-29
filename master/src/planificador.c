@@ -57,7 +57,9 @@ void* planificador_fifo()
                 continue;
             } 
 
+            pthread_mutex_lock(&mutex_ready);
             list_remove(lista_ready, 0);
+            pthread_mutex_unlock(&mutex_ready);
 
             worker_libre->ocupado = true;
             worker_libre->query_asociada = query;
@@ -89,6 +91,69 @@ void* planificador_fifo()
 
 void* planificador_prioridades()
 {
+    while (true)
+    {
+        pthread_mutex_lock(&mutex_ready);
+        bool lista_ready_vacia = list_is_empty(lista_ready);
+        pthread_mutex_unlock(&mutex_ready);
+
+        if (!lista_ready_vacia)
+        {
+            pthread_mutex_lock(&mutex_ready);
+            Query* query = seleccionar_query_prioridades();
+            pthread_mutex_unlock(&mutex_ready);
+
+            if (!query)
+                continue;
+            
+            pthread_mutex_lock(&mutex_workers);
+            Worker* worker_libre = buscar_worker_libre();
+            pthread_mutex_unlock(&mutex_workers);
+
+            if (!worker_libre)
+            {
+                // Ojo!!!! Considerar desalojo <==
+                continue;
+            }
+
+            int idx = -1;
+            buscar_query_por_qid(query->qid, &idx);
+
+            if (idx < 0)
+            {
+                log_error(logger, "A punto de cagarte la vida...");
+                continue;
+            }
+
+            pthread_mutex_lock(&mutex_ready);
+            list_remove(lista_ready, idx);
+            pthread_mutex_unlock(&mutex_ready);
+
+            worker_libre->ocupado = true;
+            worker_libre->query_asociada = query;
+
+            Ejecucion* ejecucion = malloc(sizeof(Ejecucion));
+            ejecucion->worker = worker_libre;
+            ejecucion->query = query;
+
+            pthread_t hilo_ejecutor;
+            int res = pthread_create(&hilo_ejecutor, NULL, gestionar_ejecucion, (void*)ejecucion);
+            
+            if (res != 0)
+            {
+                log_error(logger, "Bro?");
+                exit(EXIT_FAILURE);     
+            }
+            
+            pthread_detach(hilo_ejecutor);
+        }
+        else
+        {
+            log_info(logger, "[DEBUG] No hay nadie en READY");
+            sleep(3);
+        }
+    }
+
     return NULL;
 }
 
@@ -497,4 +562,16 @@ void avisar_desconexion_query(int socket_query)
     agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
     enviar_paquete(paquete, socket_query);
     eliminar_paquete(paquete);
+}
+
+Query* seleccionar_query_prioridades()
+{
+    return list_get_minimum(lista_ready, comparador_prioridades);
+}
+
+void* comparador_prioridades(void* a, void* b)
+{
+    Query* query_1 = (Query*) a;
+    Query* query_2 = (Query*) b;
+    return query_1->prioridad < query_2->prioridad ? query_1 : query_2;
 }

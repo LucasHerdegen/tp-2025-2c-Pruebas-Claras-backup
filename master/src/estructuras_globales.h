@@ -63,7 +63,7 @@ extern pthread_mutex_t mutex_exec;
 extern pthread_mutex_t mutex_exit;
 extern pthread_mutex_t mutex_workers;
 
-Query* buscar_query_por_qid(uint32_t qid);
+Query* buscar_query_por_qid(uint32_t qid, int* idx);
 Worker* buscar_worker_por_id(uint32_t id);
 
 #endif

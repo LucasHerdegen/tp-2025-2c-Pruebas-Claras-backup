@@ -31,4 +31,8 @@ void desocupar_worker(Worker*);
 
 void avisar_desconexion_query(int socket_query);
 
+Query* seleccionar_query_prioridades();
+
+void* comparador_prioridades(void* a, void* b);
+
 #endif

@@ -149,7 +149,7 @@ void* monitorear_conexion_query(void* arg)
     {
         log_info(logger, "## Desconexión detectada en socket de monitor para Query %u.", qid);
 
-        Query* query = buscar_query_por_qid(qid);
+        Query* query = buscar_query_por_qid(qid, NULL);
 
         if (query)
         {
