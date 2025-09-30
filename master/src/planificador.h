@@ -37,4 +37,6 @@ void* comparador_prioridades(void* a, void* b);
 
 Worker* buscar_worker_por_query(Query*);
 
+void* aging_monitor(void*);
+
 #endif

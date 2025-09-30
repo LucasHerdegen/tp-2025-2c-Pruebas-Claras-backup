@@ -27,6 +27,22 @@ void iniciar_planificador()
 
     log_info(logger, "Planificador iniciado correctamente con algoritmo: %s",
         config_master.algoritmo_planificacion);
+
+    if (strcmp(config_master.algoritmo_planificacion, "PRIORIDADES") == 0 && config_master.tiempo_aging > 0)
+    {
+        pthread_t hilo_aging;
+        res = pthread_create(&hilo_aging, NULL, aging_monitor, NULL);
+
+        if (res != 0)
+        {
+            log_error(logger, "Se produjo un error al iniciar el monitor de Aging.");
+            exit(EXIT_FAILURE);
+        }
+
+        pthread_detach(hilo_aging);
+
+        log_info(logger, "Hilo Aging iniciado correctamente!");
+    }
 }
 
 void* planificador_fifo()
@@ -580,7 +596,7 @@ void liberar_worker(Worker* worker)
 void desocupar_worker(Worker* worker)
 {
     worker->ocupado = false;
-    worker->query_asociada = NULL;
+    // worker->query_asociada = NULL;
 }
 
 void avisar_desconexion_query(int socket_query)
@@ -616,6 +632,34 @@ Worker* buscar_worker_por_query(Query* query)
 
         if (query->qid == actual->query_asociada->qid)
             return actual;
+    }
+
+    return NULL;
+}
+
+void* aging_monitor(void*)
+{
+    Query* query = NULL;
+
+    while (true)
+    {
+        pthread_mutex_lock(&mutex_ready);
+
+        for (int i = 0; i < list_size(lista_ready); i++)
+        {
+            query = list_get(lista_ready, i);
+
+            if (query->tiempo_espera->status == TEMPORAL_STATUS_RUNNING &&
+                temporal_gettime(query->tiempo_espera) > config_master.tiempo_aging &&
+                query->prioridad > 0)
+            {
+                query->prioridad--;
+                temporal_destroy(query->tiempo_espera);
+                query->tiempo_espera = temporal_create();
+            }
+        }
+
+        pthread_mutex_unlock(&mutex_ready);
     }
 
     return NULL;
