@@ -1,14 +1,12 @@
 #include "main.h"
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
     if (argc != 3)
     {
         perror("Parámetros insuficientes.");
         exit(EXIT_FAILURE);
     }
-
-    fprintf(stderr, "Hola xd %d", 44);
 
     char* config_file = strdup(argv[1]);
     uint32_t id = (uint32_t)atoi(argv[2]);
@@ -27,7 +25,7 @@ int main(int argc, char *argv[])
     return 0;
 }
 
-void iniciar_worker(char *config_file)
+void iniciar_worker(char* config_file)
 {
     config = config_create(config_file);
 
@@ -70,7 +68,7 @@ void iniciar_worker(char *config_file)
 
 void iniciar_conexiones(uint32_t id)
 {
-    t_paquete *paquete;
+    t_paquete* paquete;
     int res;
 
     socket_storage = crear_conexion(config_worker.ip_storage, config_worker.puerto_storage);
@@ -90,7 +88,7 @@ void iniciar_conexiones(uint32_t id)
         exit(EXIT_FAILURE);
     }
 
-    t_list *storage_info = recibir_paquete(socket_storage);
+    t_list* storage_info = recibir_paquete(socket_storage);
 
     tam_pagina = *(uint32_t *)list_get(storage_info, 0);
     log_info(logger, "Tamaño de bloque recibido: %d bytes", tam_pagina);

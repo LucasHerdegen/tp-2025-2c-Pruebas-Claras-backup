@@ -2,7 +2,13 @@
 
 int main(int argc, char* argv[])
 {
-    iniciar_master();
+    if (argc != 2)
+    {
+        perror("Parámetros insuficientes");
+        exit(EXIT_FAILURE);
+    }
+
+    iniciar_master(argv[1]);
 
     iniciar_servidor_qw();
 
@@ -13,9 +19,9 @@ int main(int argc, char* argv[])
     return 0;
 }
 
-void iniciar_master()
+void iniciar_master(char* config_file)
 {
-    config = config_create("master.config");
+    config = config_create(config_file);
 
     if (!config)
     {
