@@ -227,6 +227,7 @@ void execute(Instruccion inst)
             }
 
             free(buffer); 
+
             break;
 
         case TAG_FILE:
@@ -253,8 +254,8 @@ void execute(Instruccion inst)
                     inst.archivo_destino, inst.tag_destino);
                 exit(EXIT_FAILURE);
             }
-            break;
 
+            break;
 
         case COMMIT_FILE:
             log_info(logger, "Commit");
@@ -307,6 +308,15 @@ void execute(Instruccion inst)
                 log_error(logger, "DELETE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
             }
+            
+            err = delete_filetag(inst.archivo, inst.tag);
+
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Error a la hora de eliminar %s:%s", inst.archivo, inst.tag);
+                exit(EXIT_FAILURE);
+            }
+
             break;
 
         case END_FILE:

@@ -72,4 +72,8 @@ int read_page(Page* page, byte* dst, const uint32_t size, const uint32_t offset_
 
 int flush_file(const char* file, const char* tag);
 
+int delete_filetag(char* file, char* tag);
+
+void remove_filetag(char* file, char* tag);
+
 #endif

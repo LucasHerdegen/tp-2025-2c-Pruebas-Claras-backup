@@ -72,7 +72,7 @@ void iniciar_conexiones(uint32_t id)
 {
     t_paquete *paquete;
     int res;
-/*
+
     socket_storage = crear_conexion(config_worker.ip_storage, config_worker.puerto_storage);
 
     paquete = crear_paquete();
@@ -104,7 +104,7 @@ void iniciar_conexiones(uint32_t id)
     }
 
     log_info(logger, "## Conexion con Storage establecida correctamente!");
-*/
+
     socket_master_escucha = crear_conexion(config_worker.ip_master, config_worker.puerto_master);
 
     paquete = crear_paquete();
