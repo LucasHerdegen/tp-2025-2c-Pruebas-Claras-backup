@@ -191,6 +191,7 @@ void execute(Instruccion inst)
             log_info(logger, "Write");
             
             err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido));
+            usleep(config_worker.retardo_memoria * 1000);
             
             if (err != SUCCESS)
             {
@@ -206,6 +207,8 @@ void execute(Instruccion inst)
             void* buffer = malloc(inst.tamanio);
 
             err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio);
+            usleep(config_worker.retardo_memoria * 1000);
+
             if (err != SUCCESS)
             {
                 free(buffer);
