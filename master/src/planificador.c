@@ -27,6 +27,22 @@ void iniciar_planificador()
 
     log_info(logger, "Planificador iniciado correctamente con algoritmo: %s",
         config_master.algoritmo_planificacion);
+
+    if (strcmp(config_master.algoritmo_planificacion, "PRIORIDADES") == 0 && config_master.tiempo_aging > 0)
+    {
+        pthread_t hilo_aging;
+        res = pthread_create(&hilo_aging, NULL, aging_monitor, NULL);
+
+        if (res != 0)
+        {
+            log_error(logger, "Se produjo un error al iniciar el monitor de Aging.");
+            exit(EXIT_FAILURE);
+        }
+
+        pthread_detach(hilo_aging);
+
+        log_info(logger, "Hilo Aging iniciado correctamente!");
+    }
 }
 
 void* planificador_fifo()
@@ -57,7 +73,9 @@ void* planificador_fifo()
                 continue;
             } 
 
+            pthread_mutex_lock(&mutex_ready);
             list_remove(lista_ready, 0);
+            pthread_mutex_unlock(&mutex_ready);
 
             worker_libre->ocupado = true;
             worker_libre->query_asociada = query;
@@ -89,6 +107,98 @@ void* planificador_fifo()
 
 void* planificador_prioridades()
 {
+    while (true)
+    {
+        pthread_mutex_lock(&mutex_ready);
+        bool lista_ready_vacia = list_is_empty(lista_ready);
+        pthread_mutex_unlock(&mutex_ready);
+
+        if (!lista_ready_vacia)
+        {
+            pthread_mutex_lock(&mutex_ready);
+            Query* query = seleccionar_query_prioridades();
+            pthread_mutex_unlock(&mutex_ready);
+
+            if (!query)
+                continue;
+            
+            pthread_mutex_lock(&mutex_workers);
+            Worker* worker_libre = buscar_worker_libre();
+            pthread_mutex_unlock(&mutex_workers);
+
+            if (!worker_libre)
+            {
+                Query* actual = NULL;
+                bool desalojado = false;
+
+                pthread_mutex_lock(&mutex_exec);
+                for (int i = 0; i < list_size(lista_exec) && !desalojado; i++)
+                {
+                    actual = list_get(lista_exec, i);
+                    if (query->prioridad < actual->prioridad)
+                    {
+                        pthread_mutex_lock(&mutex_workers);
+                        worker_libre = buscar_worker_por_query(actual);
+                        pthread_mutex_unlock(&mutex_workers);
+
+                        if (!worker_libre)
+                            log_error(logger, "What da hell o ma ga yei yei yei");
+                        
+                        t_paquete* paquete = crear_paquete();
+                        paquete->codigo_operacion = DESALOJO_QUERY;
+                        agregar_a_paquete(paquete, &(actual->qid), sizeof(uint32_t));
+                        enviar_paquete(paquete, worker_libre->socket_interrupt);
+                        eliminar_paquete(paquete);
+
+                        desocupar_worker(worker_libre);
+
+                        desalojado = true;
+                    }
+                }
+                pthread_mutex_unlock(&mutex_exec);
+
+                if (!desalojado)
+                    continue;
+            }
+
+            int idx = -1;
+            buscar_query_por_qid(query->qid, &idx);
+
+            if (idx < 0)
+            {
+                log_error(logger, "A punto de cagarte la vida...");
+                continue;
+            }
+
+            pthread_mutex_lock(&mutex_ready);
+            list_remove(lista_ready, idx);
+            pthread_mutex_unlock(&mutex_ready);
+
+            worker_libre->ocupado = true;
+            worker_libre->query_asociada = query;
+
+            Ejecucion* ejecucion = malloc(sizeof(Ejecucion));
+            ejecucion->worker = worker_libre;
+            ejecucion->query = query;
+
+            pthread_t hilo_ejecutor;
+            int res = pthread_create(&hilo_ejecutor, NULL, gestionar_ejecucion, (void*)ejecucion);
+            
+            if (res != 0)
+            {
+                log_error(logger, "Bro?");
+                exit(EXIT_FAILURE);     
+            }
+            
+            pthread_detach(hilo_ejecutor);
+        }
+        else
+        {
+            log_info(logger, "[DEBUG] No hay nadie en READY");
+            sleep(3);
+        }
+    }
+
     return NULL;
 }
 
@@ -395,7 +505,8 @@ void gestionar_desconexion_query(Query* query, bool notifico_a_query)
             enviar_paquete(paquete, worker_actual->socket_interrupt);
             eliminar_paquete(paquete);
 
-            worker_actual->ocupado = false;
+            desocupar_worker(worker_actual);
+            // worker_actual->ocupado = false;
         }
     }
 
@@ -485,7 +596,7 @@ void liberar_worker(Worker* worker)
 void desocupar_worker(Worker* worker)
 {
     worker->ocupado = false;
-    worker->query_asociada = NULL;
+    // worker->query_asociada = NULL;
 }
 
 void avisar_desconexion_query(int socket_query)
@@ -497,4 +608,59 @@ void avisar_desconexion_query(int socket_query)
     agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
     enviar_paquete(paquete, socket_query);
     eliminar_paquete(paquete);
+}
+
+Query* seleccionar_query_prioridades()
+{
+    return list_get_minimum(lista_ready, comparador_prioridades);
+}
+
+void* comparador_prioridades(void* a, void* b)
+{
+    Query* query_1 = (Query*) a;
+    Query* query_2 = (Query*) b;
+    return query_1->prioridad < query_2->prioridad ? query_1 : query_2;
+}
+
+Worker* buscar_worker_por_query(Query* query)
+{
+    Worker* actual = NULL;
+
+    for (int i = 0; i < list_size(lista_workers); i++)
+    {
+        actual = list_get(lista_workers, i);
+
+        if (query->qid == actual->query_asociada->qid)
+            return actual;
+    }
+
+    return NULL;
+}
+
+void* aging_monitor(void*)
+{
+    Query* query = NULL;
+
+    while (true)
+    {
+        pthread_mutex_lock(&mutex_ready);
+
+        for (int i = 0; i < list_size(lista_ready); i++)
+        {
+            query = list_get(lista_ready, i);
+
+            if (query->tiempo_espera->status == TEMPORAL_STATUS_RUNNING &&
+                temporal_gettime(query->tiempo_espera) > config_master.tiempo_aging &&
+                query->prioridad > 0)
+            {
+                query->prioridad--;
+                temporal_destroy(query->tiempo_espera);
+                query->tiempo_espera = temporal_create();
+            }
+        }
+
+        pthread_mutex_unlock(&mutex_ready);
+    }
+
+    return NULL;
 }
