@@ -14,7 +14,7 @@ int main(int argc, char* argv[])
 
     iniciar_planificador();
 
-    while (true);
+    while (true) sleep(10);
 
     return EXIT_SUCCESS;
 }

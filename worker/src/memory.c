@@ -230,11 +230,25 @@ void page_fault(FileTag* ft, Page* pg, uint32_t page_idx)
         log_error(logger, "No hay frames disponibles ni se pudo reemplazar");
         return;
     }
+
     byte* dst = get_frame_ptr(frame);
 
-    if (fetch_page_from_storage(ft->file, ft->tag, page_idx, dst) != 0)
+    int fetch_res = fetch_page_from_storage(ft->file, ft->tag, page_idx, dst);
+
+    if (fetch_res == PAGE_EMPTY)
+    {
         memset(dst, 0, tam_pagina);
-    
+        log_info(logger, "Page fault: %s:%s [%u] inicializada vacía (Storage no la tenía)",
+            ft->file, ft->tag, page_idx);
+    }
+    else if (fetch_res == PAGE_FAULT)
+        log_info(logger, "Page fault: %s:%s [%u] traída desde Storage",
+            ft->file, ft->tag, page_idx);
+    else
+    {
+        log_error(logger, "Error a la hora de conseguir la página...");
+        exit(EXIT_FAILURE);
+    }
 
     pg->frame_number = frame;
     pg->presencia = true;
@@ -362,12 +376,12 @@ int read_file(const char* file, const char* tag, uint32_t dir_base, void* out_bu
 // fetch: trae una página (page_number) desde Storage y la copia en dest_frame (tam_pagina bytes).
 int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_number, byte* dest_frame)
 {
-    if (!file || !tag || !dest_frame) return -1;
+    if (!file || !tag || !dest_frame) return MEMORY_INCONSISTENCY;
 
     t_paquete* paquete = crear_paquete();
-    paquete->codigo_operacion = READ;
-    agregar_a_paquete(paquete, (void*)file, strlen(file) + 1);
-    agregar_a_paquete(paquete, (void*)tag, strlen(tag) + 1);
+    paquete->codigo_operacion = FETCH_PAGE;
+    agregar_a_paquete(paquete, (char*)file, strlen(file) + 1);
+    agregar_a_paquete(paquete, (char*)tag, strlen(tag) + 1);
     agregar_a_paquete(paquete, &page_number, sizeof(uint32_t));
 
     int res = enviar_paquete(paquete, socket_storage);
@@ -387,11 +401,13 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
         exit(EXIT_FAILURE);
     }
 
-    if (cod != READ)
+    if (cod != PAGE_FOUND && cod != PAGE_NOT_FOUND)
     {
         log_error(logger, "fetch_page: codigo inesperado de Storage: %d", cod);
         return -1;
     }
+
+    if (cod == PAGE_NOT_FOUND) return PAGE_EMPTY;
 
     t_list* respuesta = recibir_paquete(socket_storage);
     if (list_size(respuesta) < 1)
@@ -405,7 +421,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
     memcpy(dest_frame, data, tam_pagina);
     list_destroy_and_destroy_elements(respuesta, free);
     log_info(logger, "Memoria Miss - File: %s Tag: %s Pagina: %u (traida de Storage)", file, tag, page_number);
-    return SUCCESS;
+    return PAGE_FAULT;
 }
 
 // flush: escribe la página page_number del owner en Storage
@@ -420,7 +436,7 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number)
     if (!src) return MEMORY_INCONSISTENCY;
 
     t_paquete* paquete = crear_paquete();
-    paquete->codigo_operacion = WRITE;
+    paquete->codigo_operacion = PAGE_COPY;
     agregar_a_paquete(paquete, owner->file, strlen(owner->file) + 1);
     agregar_a_paquete(paquete, owner->tag, strlen(owner->tag) + 1);
     agregar_a_paquete(paquete, &page_number, sizeof(uint32_t));

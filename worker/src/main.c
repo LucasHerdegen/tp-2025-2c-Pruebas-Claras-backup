@@ -2,27 +2,27 @@
 
 int main(int argc, char* argv[])
 {
-    if (argc != 3)
+    if (argc != 3 && false)
     {
         perror("Parámetros insuficientes.");
         exit(EXIT_FAILURE);
     }
 
-    char* config_file = strdup(argv[1]);
-    uint32_t id = (uint32_t)atoi(argv[2]);
+    iniciar_worker(/*argv[1]*/"worker.config");
 
-    iniciar_worker(config_file);
-
-    iniciar_conexiones(id);
+    iniciar_conexiones(/*(uint32_t)atoi(argv[2])*/1);
 
     iniciar_interrupt();
 
+    iniciar_memoria_interna();
+
     manejar_master();
 
-    while (true)
-        sleep(10);
+    while (true) sleep(10);
 
-    return 0;
+    destruir_memoria_interna();
+
+    return EXIT_SUCCESS;
 }
 
 void iniciar_worker(char* config_file)

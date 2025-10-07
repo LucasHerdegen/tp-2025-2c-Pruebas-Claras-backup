@@ -3,6 +3,8 @@
 
 #include "globales.h"
 
+#define PAGE_FAULT 0
+#define PAGE_EMPTY 1
 #define SUCCESS 0
 #define OWNER_FOUND 0
 #define OWNER_NOT_FOUND -1
@@ -32,6 +34,7 @@ typedef struct
     Page* paginas; 
 } FileTag;
 
+extern t_list* file_tags;
 
 /* Inicialización / destrucción */
 void iniciar_memoria_interna();
