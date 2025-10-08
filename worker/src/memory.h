@@ -1,8 +1,10 @@
-#ifndef MEMORY_H_
-#define MEMORY_H_
+#ifndef MEMORY_H
+#define MEMORY_H
 
 #include "globales.h"
 
+#define PAGE_FAULT 0
+#define PAGE_EMPTY 1
 #define SUCCESS 0
 #define OWNER_FOUND 0
 #define OWNER_NOT_FOUND -1
