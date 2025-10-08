@@ -8,8 +8,14 @@ pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
 
 t_list *lista_workers;
 
+void *g_bitmap_data;
+int g_bitmap_size_bytes;
+
 int main(int argc, char *argv[])
 {
+    g_bitmap_data = NULL;
+    g_bitmap_size_bytes = 0;
+
     t_config *config_file = config_create("storage.config");
 
     if (!config_file)
@@ -39,7 +45,7 @@ int main(int argc, char *argv[])
 
     inicializar_filesystem();
 
-    // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE
+    // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE 
     lanzar_servidor_workers();
 
     while (1)
