@@ -43,7 +43,7 @@ RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
     return OPERACION_OK;
 }
 
-RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, int new_size)
+RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_size)
 {
     log_info(logger, "Iniciando truncado de '%s:%s' a %d bytes.", file_name, tag, new_size);
 
@@ -101,7 +101,7 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, int new_size)
 
         for (int i = current_blocks - 1; i >= target_blocks; i--)
         {
-            int id_bloque_fisico = (int)list_get(metadata->bloques, i);
+            int id_bloque_fisico = *(int*)list_get(metadata->bloques, i);
             char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
             char *path_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
 
