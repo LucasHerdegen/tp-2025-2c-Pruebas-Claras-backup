@@ -49,6 +49,8 @@ int search_free_frame();
 
 int lru_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid);
 
+int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid);
+
 /* FileTag */
 FileTag* get_filetag(const char* file, const char* tag);
 
