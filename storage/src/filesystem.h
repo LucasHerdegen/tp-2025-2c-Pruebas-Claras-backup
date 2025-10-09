@@ -26,4 +26,6 @@ void abrir_bitmap_existente();
 
 void hashear_bloque_initial_file();
 
+void marcar_bloque_cero_ocupado(int bloque_index);
+
 #endif

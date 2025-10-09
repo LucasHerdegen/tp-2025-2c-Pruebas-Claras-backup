@@ -27,7 +27,7 @@ void inicializar_filesystem()
         crear_bloques_fisicos();
 
         //hashear_bloques();
-        //pinchó hasheo. La dejo por si las dudas
+        //pinchó hasheo. La dejo por las dudas
 
         inicializar_bitmap();
 
@@ -423,12 +423,10 @@ void hashear_bloque_initial_file()
     }
 
     int id_bloque_fisico = 0;
-
     void *contenido_bloque = malloc(super_block.block_size);
     memset(contenido_bloque, '0', super_block.block_size);
 
     char *hash_bloque_fisico = crypto_md5(contenido_bloque, super_block.block_size);
-
     char *nombre_bloque = generar_nombre_bloque(id_bloque_fisico);
 
     fprintf(hash_index, "%s=%s\n",hash_bloque_fisico, nombre_bloque);
@@ -438,6 +436,44 @@ void hashear_bloque_initial_file()
     free(contenido_bloque);
 
     fclose(hash_index);
+
+    marcar_bloque_ocupado(id_bloque_fisico);
+
     log_info(logger, "Archivo blocks_hash_index.config inicializado con el bloque fisico 0");
 
+}
+
+void marcar_bloque_cero_ocupado(int bloque_index)
+{
+    FILE *bitmap_file = fopen(rutas_storage.ruta_bitmap, "r+");
+    if (!bitmap_file)
+    {
+        log_error(logger, "No se pudo abrir el bitmap para marcar el bloque ocupado.");
+        return;
+    }
+
+    int fd = fileno(bitmap_file);
+    int bitmap_size_bytes = (int)ceil((double)super_block.blocks_count / 8.0);
+
+    void *bitmap_data = mmap(NULL, bitmap_size_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (bitmap_data == MAP_FAILED)
+    {
+        log_error(logger, "Error al mapear el bitmap.");
+        fclose(bitmap_file);
+        return;
+    }
+
+    t_bitarray *bitarray = bitarray_create_with_mode(bitmap_data, bitmap_size_bytes, LSB_FIRST);
+
+    bitarray_set_bit(bitarray, bloque_index);
+
+    //log_info(logger, "bitarray_test_bit(bloque %d) = %d", bloque_index, bitarray_test_bit(bitarray, bloque_index));
+    //para verificar que está ocupado.
+
+    msync(bitmap_data, bitmap_size_bytes, MS_SYNC); // sincronizar cambios al archivo
+    bitarray_destroy(bitarray);
+    munmap(bitmap_data, bitmap_size_bytes);
+    fclose(bitmap_file);
+
+    log_info(logger, "Bloque %d marcado como ocupado en el bitmap.", bloque_index);
 }
