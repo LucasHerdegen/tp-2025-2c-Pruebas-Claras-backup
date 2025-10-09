@@ -1,5 +1,12 @@
 #include "servidor_workers.h"
 
+
+static void enviar_tam_bloque(int worker_socket);
+static void *handle_conexion_worker(void *arg);
+static void *servidor_workers(void *args);
+static Worker *buscar_o_crear_worker(int id, int socket);
+static void handle_operaciones_worker(Worker *worker);
+
 static void enviar_tam_bloque(int worker_socket)
 {
     t_paquete *paquete = crear_paquete();
@@ -42,7 +49,7 @@ static void *handle_conexion_worker(void *arg)
     Worker *worker = buscar_o_crear_worker(id_worker, socket_worker_cliente);
     pthread_mutex_unlock(&mutex_workers);
 
-    log_info(logger, "Worker [%d] conectado.", id_worker);
+    log_info(logger, "## Se conecta el Worker [#%d] - Cantidad de Workers: [%d]", id_worker, list_size(lista_workers));
 
     handle_operaciones_worker(worker);
 
@@ -95,29 +102,181 @@ static Worker *buscar_o_crear_worker(int id, int socket)
     return nuevo_worker;
 }
 
+static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, Worker *worker)
+{
+    t_paquete *res_paquete = crear_paquete();
+    bool result;
+
+    switch (op)
+    {
+    case CREATE:
+    {
+        char *nombre_archivo = list_get(data, 0);
+        char *tag = list_get(data, 1);
+
+        RespuestaOperacionFS response = crear_file(nombre_archivo, tag);
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "## Query ID: [%d] - File Creado [%s:%s]", 0, "FILE", "TAG");
+            result = true;
+        }
+            
+        else
+        {
+            log_error(logger, "Error al crear archivo por el worker '%d': %d", worker->id, response);
+            result = false;
+        }
+
+        agregar_a_paquete(res_paquete, &result, sizeof(bool));
+            
+        break;
+    }
+    case TRUNCATE:
+    {
+        char *nombre_archivo = list_get(data, 0);
+        char *tag = list_get(data, 1);
+        uint32_t tamanio = *(uint32_t*)list_get(data, 2);
+
+        RespuestaOperacionFS response = truncar_archivo(nombre_archivo, tag, tamanio);
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "## Query ID: [%d] - File Truncado [%s:%s] - Tamaño: [%d]", 0, "FILE", "TAG", 0);
+            result = true;
+        }
+
+        else
+        {
+            log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
+            result = false;
+        }
+        
+        agregar_a_paquete(res_paquete, &result, sizeof(bool));
+
+        break;
+    }
+    /*
+    case WRITE:
+    {
+        char *nombre_archivo = list_get(data, 0);
+        char *tag = list_get(data, 1);
+        void *contenido = list_get(data, 2);
+
+        RespuestaOperacionFS response = escribir_bloque(nombre_archivo, tag, contenido);
+
+        if (response == OPERACION_OK)
+            log_info(logger, "## Query ID: [%d] - Write en File [%s:%s] - Bloque Lógico: [%d]", 0, "FILE", "TAG", 0);
+        else
+            log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
+        break;
+    }
+    */
+   /*
+    case READ:
+    {
+        char *nombre_archivo = list_get(data, 0);
+        char *tag = list_get(data, 1);
+        int numero_bloque = *(int *)list_get(data, 2);
+
+        RespuestaLecturaFS response = leer_bloque(nombre_archivo, tag, numero_bloque);
+        t_paquete *paquete_respuesta = crear_paquete();
+        paquete_respuesta->codigo_operacion = READ;
+        agregar_a_paquete(paquete_respuesta, &response.res_cod_op, sizeof(RespuestaOperacionFS));
+
+        if (response.res_cod_op == OPERACION_OK)
+            log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque);
+        else
+            log_error(logger, "Error al leer bloque por el worker '%d': %d", worker->id, response.res_cod_op);
+
+        if (response.res_cod_op == OPERACION_OK)
+        {
+            // TODO: Recibir el Query ID desde el worker y usarlo en el log
+            log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque);
+
+            agregar_a_paquete(paquete_respuesta, response.contenido, super_block.block_size);
+
+            free(response.contenido);
+        }
+        else
+        {
+            log_error(logger, "Error al leer bloque por el worker '%d': %d", worker->id, response.res_cod_op);
+        }
+
+        enviar_paquete(paquete_respuesta, worker->socket);
+        eliminar_paquete(paquete_respuesta);
+
+        break;
+    }
+    */
+    case TAG:
+    {
+        RespuestaOperacionFS response = tag_file();
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "## Query ID: [%d] - Tag Creado [%s:%s]", 0, "FILE", "TAG");
+            result = true;
+        }
+            
+        else
+        {
+            log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker->id, response);
+            result = false;
+        }
+
+        agregar_a_paquete(res_paquete, &result, sizeof(bool));
+            
+        break;
+    }
+    case COMMIT:
+    {
+        char *nombre_archivo = list_get(data, 0);
+        char *tag = list_get(data, 1);
+
+        RespuestaOperacionFS response = commit_tag(nombre_archivo, tag);
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "## Query ID: [%d] - Commit en File:Tag [%s:%s]", 0, nombre_archivo, tag);
+            result = true;
+        }
+            
+        else
+        {
+            log_error(logger, "Error al commitear tag por el worker '%d': %d", worker->id, response);
+            result = false;
+        }
+
+        agregar_a_paquete(res_paquete, &result, sizeof(bool));
+            
+        break;
+    }
+    case FLUSH:
+    {
+        // Aca se manejarían las operaciones específicas del worker
+        log_info(logger, "Operación %d recibida del worker '%d'", op, worker->id);
+        break;
+    }
+    case DELETE:
+        // Aca se manejarían las operaciones específicas del worker
+        log_info(logger, "Operación %d recibida del worker '%d'", op, worker->id);
+    default:
+        log_warning(logger, "Operación desconocida (%d) recibida del worker '%d'", op, worker->id);
+        break;
+    }
+    
+    return res_paquete;
+}
+
 static void handle_operaciones_worker(Worker *worker)
 {
-    while (1)
+    while (true)
     {
         int cod_op_worker = recibir_operacion(worker->socket);
 
-        switch (cod_op_worker)
+        if (cod_op_worker == -1)
         {
-        case CREATE:
-        case TRUNCATE:
-        case WRITE:
-        case READ:
-        case TAG:
-        case COMMIT:
-        case FLUSH:
-        case DELETE:
-            // Aca se manejarían las operaciones específicas del worker
-            log_info(logger, "Operación %d recibida del worker '%d'", cod_op_worker, worker->id);
-        case ERROR:
-        case -1:
-        {
-            log_error(logger, "Se desconectó el worker '%d' (Socket: %d).", worker->id, worker->socket);
-
             pthread_mutex_lock(&mutex_workers);
             for (int i = 0; i < list_size(lista_workers); i++)
             {
@@ -131,13 +290,22 @@ static void handle_operaciones_worker(Worker *worker)
             }
             pthread_mutex_unlock(&mutex_workers);
 
+            log_error(logger, "## Se desconecta el Worker [#%d] - Cantidad de Workers: [%d]", worker->id, list_size(lista_workers));
+
             liberar_conexion(worker->socket);
             return;
         }
-        default:
-            log_warning(logger, "Operación desconocida (%d) recibida del worker '%d'", cod_op_worker, worker->id);
-            break;
-        }
+
+        t_list *data = recibir_paquete(worker->socket);
+
+        t_paquete *res_paquete = trigger_operaciones(cod_op_worker, data, worker);
+
+        usleep(config_storage.retardo_operaciones * 1000);
+
+        enviar_paquete(res_paquete, worker->socket);
+
+        list_destroy_and_destroy_elements(data, free);
+        eliminar_paquete(res_paquete);
     }
 }
 
