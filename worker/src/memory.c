@@ -328,7 +328,7 @@ int write_file(const char* file, const char* tag, uint32_t dir_base, const void*
     return SUCCESS;
 }
 
-int read_file(const char* file, const char* tag, uint32_t dir_base, void* out_buffer, uint32_t buffer_size, uint32_t qid)
+int read_file(const char* file, const char* tag, uint32_t dir_base, char* out_buffer, uint32_t buffer_size, uint32_t qid)
 {
     if (!file || !tag || !out_buffer) return MEMORY_INCONSISTENCY;
 

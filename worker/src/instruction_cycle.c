@@ -129,7 +129,6 @@ void execute(Instruccion inst, uint32_t qid)
     switch (inst.tipo_instruccion)
     {
         case CREATE_FILE:
-            log_info(logger, "Create");
             paquete = crear_paquete();
             paquete->codigo_operacion = CREATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -161,7 +160,6 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case TRUNCATE_FILE:
-            log_info(logger, "Truncate");
             paquete = crear_paquete();
             paquete->codigo_operacion = TRUNCATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -196,9 +194,7 @@ void execute(Instruccion inst, uint32_t qid)
 
             break;
 
-        case WRITE_FILE:
-            log_info(logger, "Write");
-            
+        case WRITE_FILE:         
             err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido), qid);
             usleep(config_worker.retardo_memoria * 1000);
             
@@ -216,8 +212,7 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case READ_FILE:
-            log_info(logger, "Read");
-            void* buffer = malloc(inst.tamanio);
+            char* buffer = malloc(inst.tamanio);
 
             err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio, qid);
             usleep(config_worker.retardo_memoria * 1000);
@@ -242,17 +237,15 @@ void execute(Instruccion inst, uint32_t qid)
                 exit(EXIT_FAILURE); 
             }
 
-            free(buffer);
-
             log_info(logger,
                 "Query %u: Acción: LEER - Dirección Física: %u - Valor: %s",
-                qid, inst.dir_base, (char*)buffer);
+                qid, inst.dir_base, buffer);
+
+            free(buffer);
 
             break;
 
         case TAG_FILE:
-            log_info(logger, "Tag");
-
             paquete = crear_paquete();
             paquete->codigo_operacion = TAG;
 
@@ -278,8 +271,6 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case COMMIT_FILE:
-            log_info(logger, "Commit");
-
             paquete = crear_paquete();
             paquete->codigo_operacion = COMMIT;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -298,8 +289,6 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case FLUSH_FILE:
-            log_info(logger, "Flush");
-
             err = flush_file(inst.archivo, inst.tag);
 
             if (err != SUCCESS)
@@ -312,8 +301,6 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case DELETE_FILE:
-            log_info(logger, "Delete");
-
             paquete = crear_paquete();
             paquete->codigo_operacion = DELETE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -340,7 +327,6 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case END_FILE:
-            log_info(logger, "End");
             hay_que_ejecutar = false;
             break;
 
@@ -421,5 +407,4 @@ void destruir_instruccion(Instruccion *inst)
     if (inst->archivo_destino) free(inst->archivo_destino);
     if (inst->tag_destino) free(inst->tag_destino);
     if (inst->contenido) free(inst->contenido);
-
 }

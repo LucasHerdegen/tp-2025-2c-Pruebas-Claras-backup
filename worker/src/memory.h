@@ -59,7 +59,7 @@ int find_owner_of_frame(int frame, FileTag** out_owner, uint32_t* out_page_index
 /* Operaciones básicas */
 int write_file(const char* file, const char* tag, uint32_t dir_base, const void* buffer, uint32_t buffer_size, uint32_t qid);
 
-int read_file(const char* file, const char* tag, uint32_t dir_base, void* out_buffer, uint32_t buffer_size,uint32_t qid);
+int read_file(const char* file, const char* tag, uint32_t dir_base, char* out_buffer, uint32_t buffer_size,uint32_t qid);
 
 /* Helpers para integracion con Storage */
 int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_number, byte* dest_frame, int frame_num, uint32_t qid);
