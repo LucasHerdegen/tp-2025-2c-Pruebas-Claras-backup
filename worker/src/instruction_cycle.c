@@ -120,7 +120,7 @@ Instruccion decode(char* linea)
     return inst;
 }
 
-void execute(Instruccion inst)
+void execute(Instruccion inst, uint32_t qid)
 {
     t_paquete* paquete = NULL;
     int res;
@@ -185,7 +185,7 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE);
             }
 
-            err = truncate_file(inst.archivo, inst.tag, inst.tamanio);
+            err = truncate_file(inst.archivo, inst.tag, inst.tamanio, qid);
 
             if (err != SUCCESS)
             {
@@ -199,7 +199,7 @@ void execute(Instruccion inst)
         case WRITE_FILE:
             log_info(logger, "Write");
             
-            err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido));
+            err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido), qid);
             usleep(config_worker.retardo_memoria * 1000);
             
             if (err != SUCCESS)
@@ -209,13 +209,17 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE); 
             }
 
+            log_info(logger,
+                "Query %u: Acción: ESCRIBIR - Dirección Física: %u - Valor: %s",
+                qid, inst.dir_base, inst.contenido);
+
             break;
 
         case READ_FILE:
             log_info(logger, "Read");
             void* buffer = malloc(inst.tamanio);
 
-            err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio);
+            err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio, qid);
             usleep(config_worker.retardo_memoria * 1000);
 
             if (err != SUCCESS)
@@ -238,7 +242,11 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE); 
             }
 
-            free(buffer); 
+            free(buffer);
+
+            log_info(logger,
+                "Query %u: Acción: LEER - Dirección Física: %u - Valor: %s",
+                qid, inst.dir_base, (char*)buffer);
 
             break;
 
@@ -321,7 +329,7 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE);
             }
             
-            err = delete_filetag(inst.archivo, inst.tag);
+            err = delete_filetag(inst.archivo, inst.tag, qid);
 
             if (err != SUCCESS)
             {

@@ -92,7 +92,7 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
 
         Instruccion instruccion = decode(instruccion_cadena);
 
-        execute(instruccion);
+        execute(instruccion, qid);
 
         log_info(logger, "## Query %u: - Instrucción realizada: %s",
             qid, convert_tipoInstruccion_to_string(instruccion.tipo_instruccion));
