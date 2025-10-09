@@ -209,9 +209,16 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         break;
     }
     */
+
+   //TODO: revisar log de nuevo file:tag creado. No tendria que ir el nuevo?
     case TAG:
     {
-        RespuestaOperacionFS response = tag_file();
+        char *file_origen = list_get(data, 0);
+        char *tag_origen = list_get(data, 1);
+        char *file_destino = list_get(data, 2);
+        char *tag_destino = list_get(data, 3);
+
+        RespuestaOperacionFS response = tag_file(file_origen, tag_origen, file_destino, tag_destino);
 
         if (response == OPERACION_OK)
         {
