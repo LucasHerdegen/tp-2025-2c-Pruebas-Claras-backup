@@ -24,4 +24,6 @@ void hashear_bloques();
 
 void abrir_bitmap_existente();
 
+void hashear_bloque_initial_file();
+
 #endif
