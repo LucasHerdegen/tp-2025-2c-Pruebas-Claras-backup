@@ -437,7 +437,7 @@ void hashear_bloque_initial_file()
 
     fclose(hash_index);
 
-    marcar_bloque_ocupado(id_bloque_fisico);
+    marcar_bloque_cero_ocupado(id_bloque_fisico);
 
     log_info(logger, "Archivo blocks_hash_index.config inicializado con el bloque fisico 0");
 
