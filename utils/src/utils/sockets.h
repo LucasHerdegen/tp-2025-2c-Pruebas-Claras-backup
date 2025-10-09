@@ -22,6 +22,7 @@
 #include <commons/temporal.h>
 #include <commons/bitarray.h>
 #include <commons/crypto.h>
+#include <commons/string.h>
 
 #include <pthread.h>
 #include <dirent.h>

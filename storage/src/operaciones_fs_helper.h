@@ -8,12 +8,23 @@
 #include <commons/bitarray.h>
 
 int count_bloques_fisicos_libres();
+
 char *generar_path_bloque_fisico(int id_bloque_fisico);
+
 char *generar_path_bloque_logico(char *nombre_file, char *tag, int id_bloque_logico);
+
 void liberar_bloque_en_bitmap(int id_bloque);
+
 int obtener_id_bloque_del_config(t_config *config, char *hash);
+
 void *leer_contenido_bloque_fisico(int id_bloque_fisico);
+
 char *generar_nombre_bloque(int id_bloque_fisico);
+
 void agregar_linea_al_indice_en_disco(char *hash, char *nombre_bloque);
+
+int copiar_contenido_archivos(char *source_path, char *dest_path);
+
+int copiar_directorio_recursivamente(const char *source_path, const char *parent_dest_path, const char *dest_dir_name);
 
 #endif

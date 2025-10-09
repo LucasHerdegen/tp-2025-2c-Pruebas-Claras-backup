@@ -209,6 +209,7 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
     char *ruta_file_destino = string_from_format("%s/%s", rutas_storage.ruta_files, file_destino);
     char *ruta_tag_destino = string_from_format("%s/%s", ruta_file_destino, tag_destino);
 
+    //verifico si el file:tag origen existe
     if (stat(ruta_tag_origen, &st) != 0 || !S_ISDIR(st.st_mode))
     {
         log_error(logger, "Error en TAG_FILE: El Tag de origen '%s:%s' no existe.", file_origen, tag_origen);
@@ -216,6 +217,7 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
         goto liberar_rutas;
     }
     
+    //verifico si el file:tag destino existe
     if (stat(ruta_tag_destino, &st) == 0 && S_ISDIR(st.st_mode))
     {
         log_error(logger, "Error en TAG_FILE: El Tag de destino '%s:%s' ya existe.", file_destino, tag_destino);
@@ -238,11 +240,10 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
     }
     
     char *ruta_padre_destino = string_from_format("%s/%s", rutas_storage.ruta_files, file_destino);
+
+
+    int res_copia = copiar_directorio_recursivamente(ruta_tag_origen, ruta_padre_destino, tag_origen);
     
-    char *comando_copia = string_from_format("cp -r %s %s", ruta_tag_origen, ruta_padre_destino);
-    
-    int res_copia = system(comando_copia);
-    free(comando_copia);
     free(ruta_padre_destino);
     
     if (res_copia != 0)
