@@ -70,7 +70,8 @@ typedef enum
 	TAG,
 	COMMIT,
 	FLUSH,
-	DELETE
+	DELETE,
+	READ
 } op_code_worker_storage;
 
 typedef struct
