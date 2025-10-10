@@ -7,6 +7,8 @@
 #include <commons/string.h>
 #include <commons/bitarray.h>
 
+void eliminar_directorio_recursivamente(const char *path);
+
 int count_bloques_fisicos_libres();
 
 char *generar_path_bloque_fisico(int id_bloque_fisico);
