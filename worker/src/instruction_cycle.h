@@ -32,7 +32,7 @@ char* fetchear_proxima_instruccion(char* path, uint32_t pc);
 
 Instruccion decode(char*);
 
-void execute(Instruccion inst);
+void execute(Instruccion inst, uint32_t qid);
 
 Instruccion inicializar_intruccion();
 
