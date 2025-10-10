@@ -7,22 +7,28 @@ char* fetchear_proxima_instruccion(char* path, uint32_t pc)
 
     if (!archivo_query)
     {
-        log_error(logger, "No se encontro el archivo de query");
+        log_error(logger, "No se encontró el archivo de query: %s", path);
         exit(EXIT_FAILURE);
     }
 
     char* buffer = NULL;
     size_t bf_size = 0;
-    size_t length = 0;
+    ssize_t length = 0;
 
-    for (int i = 0; i <= pc; ++i)
-        length = getline(&buffer, &bf_size, archivo_query);
-
-    if (buffer[length] == '\n')
+    for (uint32_t i = 0; i <= pc; ++i)
     {
-        length = length - 1;
-        buffer[length] = 0;
+        length = getline(&buffer, &bf_size, archivo_query);
+        if (length == -1)
+        {
+            log_error(logger, "Error al leer línea %u del archivo %s", pc, path);
+            fclose(archivo_query);
+            exit(EXIT_FAILURE);
+        }
     }
+
+    // Eliminar posibles saltos de línea (\n o \r\n)
+    while (length > 0 && (buffer[length - 1] == '\n' || buffer[length - 1] == '\r'))
+        buffer[--length] = '\0';
 
     fclose(archivo_query);
 
@@ -30,6 +36,7 @@ char* fetchear_proxima_instruccion(char* path, uint32_t pc)
 
     return buffer;
 }
+
 
 Instruccion decode(char* linea)
 {
@@ -147,7 +154,9 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE);
             }
 
-            log_info(logger, "FileTag creado: %s:%s", inst.archivo, inst.tag);
+            log_info(logger,
+                "FileTag creado: %s:%s. Cantidad de File:Tags: %d",
+                inst.archivo, inst.tag, list_size(file_tags));
 
             break;
 
@@ -191,6 +200,7 @@ void execute(Instruccion inst)
             log_info(logger, "Write");
             
             err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido));
+            usleep(config_worker.retardo_memoria * 1000);
             
             if (err != SUCCESS)
             {
@@ -206,6 +216,8 @@ void execute(Instruccion inst)
             void* buffer = malloc(inst.tamanio);
 
             err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio);
+            usleep(config_worker.retardo_memoria * 1000);
+
             if (err != SUCCESS)
             {
                 free(buffer);
@@ -227,6 +239,7 @@ void execute(Instruccion inst)
             }
 
             free(buffer); 
+
             break;
 
         case TAG_FILE:
@@ -253,8 +266,8 @@ void execute(Instruccion inst)
                     inst.archivo_destino, inst.tag_destino);
                 exit(EXIT_FAILURE);
             }
-            break;
 
+            break;
 
         case COMMIT_FILE:
             log_info(logger, "Commit");
@@ -307,6 +320,15 @@ void execute(Instruccion inst)
                 log_error(logger, "DELETE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
             }
+            
+            err = delete_filetag(inst.archivo, inst.tag);
+
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Error a la hora de eliminar %s:%s", inst.archivo, inst.tag);
+                exit(EXIT_FAILURE);
+            }
+
             break;
 
         case END_FILE:

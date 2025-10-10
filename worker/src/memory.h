@@ -34,6 +34,7 @@ typedef struct
     Page* paginas; 
 } FileTag;
 
+extern t_list* file_tags;
 
 /* Inicialización / destrucción */
 void iniciar_memoria_interna();
