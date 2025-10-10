@@ -2,7 +2,7 @@
 #define FILESYSTEM_H_
 #include "global.h"
 #include "operaciones_fs.h"
-#include <commons/string.h>
+#include "operaciones_fs_helper.h"
 
 void inicializar_filesystem();
 

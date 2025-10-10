@@ -45,9 +45,11 @@ void iniciar_memoria_interna(void)
 
     if (strcmp(config_worker.algoritmo_reemplazo, "LRU") == 0)
         algoritmo_remplazo = lru_select_victim_frame;
+    else if (strcmp(config_worker.algoritmo_reemplazo, "CLOCK-M"))
+        algoritmo_remplazo = clock_m_select_victim_frame;
     else
     {
-        log_error(logger, "De momento no implementado.");
+        log_error(logger, "Algoritmo de reemplazo no reconocido.");
         exit(EXIT_FAILURE);
     }
     
@@ -153,7 +155,6 @@ int lru_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
     if (!found) 
         return FREE_FRAME_NOT_FOUND; // no hay páginas cargadas ??!
     
-
     int frame = victim_owner->paginas[victim_page].frame_number;
 
     if (victim_owner->paginas[victim_page].modificado)
@@ -180,9 +181,38 @@ int lru_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
 
     if (frame >= 0 && (uint32_t)frame < cant_paginas)
         return frame;
-    
 
     return FREE_FRAME_NOT_FOUND;
+}
+
+int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
+{
+    int free_frame = search_free_frame();
+    if (free_frame != FREE_FRAME_NOT_FOUND) return free_frame;
+
+    bool found = 1 == 2;
+    FileTag* victim_owner = NULL;
+    uint32_t victim_page = 0;
+
+    for (uint32_t i = 0; i < list_size(file_tags) && !found; i++)
+    {
+        FileTag* ft = list_get(file_tags, i);
+        for (uint32_t p = 0; i < ft->page_count && !found; i++)
+        {
+            Page* pg = &ft->paginas[p];
+            if (pg->presencia && !pg->uso && !pg->modificado)
+            {
+                victim_owner = ft;
+                victim_page = p;
+                found = true;
+            }
+        }
+    }
+
+    if (!found)
+        return FREE_FRAME_NOT_FOUND;
+
+    
 }
 
 FileTag* get_filetag(const char* file, const char* tag)
