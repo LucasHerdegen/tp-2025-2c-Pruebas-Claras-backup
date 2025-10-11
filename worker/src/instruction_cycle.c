@@ -246,6 +246,7 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case TAG_FILE:
+        
             paquete = crear_paquete();
             paquete->codigo_operacion = TAG;
 
@@ -271,6 +272,16 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case COMMIT_FILE:
+            // flush implícito...
+            err = flush_file(inst.archivo, inst.tag);
+
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Error en el flush implícito para COMMIT de %s:%s",
+                    inst.archivo, inst.tag);
+                exit(EXIT_FAILURE);
+            }
+            
             paquete = crear_paquete();
             paquete->codigo_operacion = COMMIT;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);

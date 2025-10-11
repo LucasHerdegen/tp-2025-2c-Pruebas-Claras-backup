@@ -111,6 +111,10 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
         pc++;
     }
 
+    if (!end)
+        flush_all_modified_files();
+    
+
     t_paquete* paquete = crear_paquete();
 
     if (end)

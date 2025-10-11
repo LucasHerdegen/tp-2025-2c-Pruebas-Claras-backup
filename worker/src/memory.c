@@ -315,6 +315,9 @@ int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t q
         victim_owner->paginas[victim_page].modificado = false;
         victim_owner->paginas[victim_page].en_storage = true;
     }
+
+    log_info(logger, "## Query %u: Se reemplaza la página %s:%s/%u por la %s:%s/%u",
+        qid, victim_owner->file, victim_owner->tag, victim_page, ft_owner->file, ft_owner->tag, page_idx);
     
     // liberar la página del owner
     victim_owner->paginas[victim_page].presencia = false;
@@ -784,4 +787,32 @@ void remove_filetag(char* file, char* tag)
             return;
         }       
     }
+}
+
+void flush_all_modified_files()
+{
+    log_info(logger, "Iniciando flush implícito por desalojo...");
+
+    for (int i = 0; i < list_size(file_tags); i++)
+    {
+        FileTag* ft = (FileTag*)list_get(file_tags, i);
+        bool tiene_modificaciones = false;
+
+        for (uint32_t p = 0; p < ft->page_count; p++)
+        {
+            if (ft->paginas[p].modificado)
+            {
+                tiene_modificaciones = true;
+                break; // Basta con una página modificada para flushear todo el File:Tag
+            }
+        }
+
+        if (tiene_modificaciones)
+        {
+            log_info(logger, "Desalojo: Se encontraron modificaciones en %s:%s. Flusheando...", ft->file, ft->tag);
+            flush_file(ft->file, ft->tag);
+        }
+    }
+    
+    log_info(logger, "Flush implícito por desalojo finalizado.");
 }
