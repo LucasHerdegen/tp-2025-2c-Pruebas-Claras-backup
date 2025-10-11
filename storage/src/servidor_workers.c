@@ -104,7 +104,6 @@ static Worker *buscar_o_crear_worker(int id, int socket)
 static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, Worker *worker)
 {
     t_paquete *res_paquete = crear_paquete();
-    bool result;
     // * Si queres mockear todos los resultados ajusta esta variable a true.
     bool mockeando = false;
 
@@ -113,7 +112,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     case CREATE:
     {
         if (mockeando)
-            return;
+            break;
         char *file = list_get(data, 0);
         char *tag = list_get(data, 1);
 
@@ -126,7 +125,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     case TRUNCATE:
     {
         if (mockeando)
-            return;
+            break;
         char *file = list_get(data, 0);
         char *tag = list_get(data, 1);
         uint32_t tamanio = *(uint32_t *)list_get(data, 2);
@@ -140,7 +139,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     case READ:
     {
         if (mockeando)
-            return;
+            break;
         char *nombre_archivo = list_get(data, 0);
         char *tag = list_get(data, 1);
         int numero_bloque = *(int *)list_get(data, 2);
@@ -178,7 +177,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     case TAG:
     {
         if (mockeando)
-            return;
+            break;
         char *file_origen = list_get(data, 0);
         char *tag_origen = list_get(data, 1);
         char *file_destino = list_get(data, 2);
@@ -193,7 +192,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     case COMMIT:
     {
         if (mockeando)
-            return;
+            break;
         char *file = list_get(data, 0);
         char *tag = list_get(data, 1);
 
@@ -206,7 +205,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     case FLUSH:
     {
         if (mockeando)
-            return;
+            break;
         // Aca se manejarían las operaciones específicas del worker
         log_info(logger, "Operación %d recibida del worker '%d'", op, worker->id);
         break;
@@ -214,13 +213,16 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     case DELETE:
     {
         if (mockeando)
-            return;
+            break;
         char *file = list_get(data, 0);
         char *tag = list_get(data, 1);
         RespuestaOperacionFS response = eliminar_tag(file, tag);
         response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Eliminado [%s:%s]", 0, file, tag) : log_error(logger, "Error al eliminar archivo por el worker '%d': %d", worker->id, response);
         break;
     }
+    default:
+        log_warning(logger, "Operación desconocida recibida del worker '%d': %d", worker->id, op);
+        break;
     }
 
     return res_paquete;
