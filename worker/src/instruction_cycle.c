@@ -227,6 +227,8 @@ void execute(Instruccion inst, uint32_t qid)
 
             paquete = crear_paquete();
             paquete->codigo_operacion = LECTURA_QUERY; 
+            agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo));
+            agregar_a_paquete(paquete, inst.tag, strlen(inst.tag));
             agregar_a_paquete(paquete, buffer, inst.tamanio);
 
             res = enviar_paquete(paquete, socket_master_escucha); 

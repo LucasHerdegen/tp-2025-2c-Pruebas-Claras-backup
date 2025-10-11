@@ -71,10 +71,11 @@ int main(int argc, char* argv[])
                     break;
                 }
 
-                char* file_tag = list_get(master_data, 0);
-                char* contenido = list_get(master_data, 1);
+                char* file = list_get(master_data, 0);
+                char* tag = list_get(master_data, 1);
+                char* contenido = list_get(master_data, 2);
 
-                log_info(logger, "## Lectura realizada: Archivo %s, contenido: %s", file_tag, contenido);
+                log_info(logger, "## Lectura realizada: Archivo %s:%s, contenido: %s", file, tag, contenido);
 
                 list_destroy_and_destroy_elements(master_data, free);
 
