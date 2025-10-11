@@ -1,6 +1,5 @@
 #include "servidor_workers.h"
 
-
 static void enviar_tam_bloque(int worker_socket);
 static void *handle_conexion_worker(void *arg);
 static void *servidor_workers(void *args);
@@ -106,75 +105,42 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
 {
     t_paquete *res_paquete = crear_paquete();
     bool result;
+    // * Si queres mockear todos los resultados ajusta esta variable a true.
+    bool mockeando = false;
 
     switch (op)
     {
     case CREATE:
     {
-        char *nombre_archivo = list_get(data, 0);
+        if (mockeando)
+            return;
+        char *file = list_get(data, 0);
         char *tag = list_get(data, 1);
 
-        RespuestaOperacionFS response = crear_file(nombre_archivo, tag);
+        RespuestaOperacionFS response = crear_file(file, tag);
 
-        if (response == OPERACION_OK)
-        {
-            log_info(logger, "## Query ID: [%d] - File Creado [%s:%s]", 0, "FILE", "TAG");
-            result = true;
-        }
-            
-        else
-        {
-            log_error(logger, "Error al crear archivo por el worker '%d': %d", worker->id, response);
-            result = false;
-        }
+        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Creado [%s:%s]", 0, file, tag) : log_error(logger, "Error al crear archivo por el worker '%d': %d", worker->id, response);
 
-        agregar_a_paquete(res_paquete, &result, sizeof(bool));
-            
         break;
     }
     case TRUNCATE:
     {
-        char *nombre_archivo = list_get(data, 0);
+        if (mockeando)
+            return;
+        char *file = list_get(data, 0);
         char *tag = list_get(data, 1);
-        uint32_t tamanio = *(uint32_t*)list_get(data, 2);
+        uint32_t tamanio = *(uint32_t *)list_get(data, 2);
 
-        RespuestaOperacionFS response = truncar_archivo(nombre_archivo, tag, tamanio);
+        RespuestaOperacionFS response = truncar_archivo(file, tag, tamanio);
 
-        if (response == OPERACION_OK)
-        {
-            log_info(logger, "## Query ID: [%d] - File Truncado [%s:%s] - Tamaño: [%d]", 0, "FILE", "TAG", 0);
-            result = true;
-        }
-
-        else
-        {
-            log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
-            result = false;
-        }
-        
-        agregar_a_paquete(res_paquete, &result, sizeof(bool));
+        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Truncado [%s:%s] - Tamaño: [%d]", 0, file, tag, tamanio) : log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
 
         break;
     }
-    /*
-    case WRITE:
-    {
-        char *nombre_archivo = list_get(data, 0);
-        char *tag = list_get(data, 1);
-        void *contenido = list_get(data, 2);
-
-        RespuestaOperacionFS response = escribir_bloque(nombre_archivo, tag, contenido);
-
-        if (response == OPERACION_OK)
-            log_info(logger, "## Query ID: [%d] - Write en File [%s:%s] - Bloque Lógico: [%d]", 0, "FILE", "TAG", 0);
-        else
-            log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
-        break;
-    }
-    */
-   /*
     case READ:
     {
+        if (mockeando)
+            return;
         char *nombre_archivo = list_get(data, 0);
         char *tag = list_get(data, 1);
         int numero_bloque = *(int *)list_get(data, 2);
@@ -208,11 +174,11 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
 
         break;
     }
-    */
-
-   //TODO: revisar log de nuevo file:tag creado. No tendria que ir el nuevo?
+    // TODO: revisar log de nuevo file:tag creado. No tendria que ir el nuevo?
     case TAG:
     {
+        if (mockeando)
+            return;
         char *file_origen = list_get(data, 0);
         char *tag_origen = list_get(data, 1);
         char *file_destino = list_get(data, 2);
@@ -220,59 +186,43 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
 
         RespuestaOperacionFS response = tag_file(file_origen, tag_origen, file_destino, tag_destino);
 
-        if (response == OPERACION_OK)
-        {
-            log_info(logger, "## Query ID: [%d] - Tag Creado [%s:%s]", 0, "FILE", "TAG");
-            result = true;
-        }
-            
-        else
-        {
-            log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker->id, response);
-            result = false;
-        }
+        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - Tag Creado [%s:%s]", 0, file_destino, tag_destino) : log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker->id, response);
 
-        agregar_a_paquete(res_paquete, &result, sizeof(bool));
-            
         break;
     }
     case COMMIT:
     {
-        char *nombre_archivo = list_get(data, 0);
+        if (mockeando)
+            return;
+        char *file = list_get(data, 0);
         char *tag = list_get(data, 1);
 
-        RespuestaOperacionFS response = commit_tag(nombre_archivo, tag);
+        RespuestaOperacionFS response = commit_tag(file, tag);
 
-        if (response == OPERACION_OK)
-        {
-            log_info(logger, "## Query ID: [%d] - Commit en File:Tag [%s:%s]", 0, nombre_archivo, tag);
-            result = true;
-        }
-            
-        else
-        {
-            log_error(logger, "Error al commitear tag por el worker '%d': %d", worker->id, response);
-            result = false;
-        }
+        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - Commit Realizado [%s:%s]", 0, file, tag) : log_error(logger, "Error al commitear archivo por el worker '%d': %d", worker->id, response);
 
-        agregar_a_paquete(res_paquete, &result, sizeof(bool));
-            
         break;
     }
     case FLUSH:
     {
+        if (mockeando)
+            return;
         // Aca se manejarían las operaciones específicas del worker
         log_info(logger, "Operación %d recibida del worker '%d'", op, worker->id);
         break;
     }
     case DELETE:
-        // Aca se manejarían las operaciones específicas del worker
-        log_info(logger, "Operación %d recibida del worker '%d'", op, worker->id);
-    default:
-        log_warning(logger, "Operación desconocida (%d) recibida del worker '%d'", op, worker->id);
+    {
+        if (mockeando)
+            return;
+        char *file = list_get(data, 0);
+        char *tag = list_get(data, 1);
+        RespuestaOperacionFS response = eliminar_tag(file, tag);
+        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Eliminado [%s:%s]", 0, file, tag) : log_error(logger, "Error al eliminar archivo por el worker '%d': %d", worker->id, response);
         break;
     }
-    
+    }
+
     return res_paquete;
 }
 

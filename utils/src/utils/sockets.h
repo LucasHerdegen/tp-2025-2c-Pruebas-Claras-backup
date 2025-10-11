@@ -22,6 +22,7 @@
 #include <commons/temporal.h>
 #include <commons/bitarray.h>
 #include <commons/crypto.h>
+#include <commons/string.h>
 
 #include <pthread.h>
 #include <dirent.h>
@@ -69,7 +70,8 @@ typedef enum
 	TAG,
 	COMMIT,
 	FLUSH,
-	DELETE
+	DELETE,
+	READ
 } op_code_worker_storage;
 
 typedef struct

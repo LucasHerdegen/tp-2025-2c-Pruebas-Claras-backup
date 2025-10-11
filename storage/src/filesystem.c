@@ -4,8 +4,8 @@ t_config *config_superblock;
 RutasStorage rutas_storage;
 SuperBlock super_block;
 
-static int crear_directorio_y_almacenar_ruta(const char* ruta_absoluta, const char* nombre_directorio, char** destino, mode_t permisos);
-static int crear_archivo_y_almacenar_ruta(const char* ruta_absoluta, const char* nombre_archivo, char** destino);
+static int crear_directorio_y_almacenar_ruta(const char *ruta_absoluta, const char *nombre_directorio, char **destino, mode_t permisos);
+static int crear_archivo_y_almacenar_ruta(const char *ruta_absoluta, const char *nombre_archivo, char **destino);
 
 void inicializar_filesystem()
 {
@@ -26,8 +26,8 @@ void inicializar_filesystem()
 
         crear_bloques_fisicos();
 
-        //hashear_bloques();
-        //pinchó hasheo. La dejo por las dudas
+        // hashear_bloques();
+        // pinchó hasheo. La dejo por las dudas
 
         inicializar_bitmap();
 
@@ -85,10 +85,10 @@ void limpiar_directorio()
     log_info(logger, "Directorio limpio!");
 }
 
-void crear_estructuras() 
+void crear_estructuras()
 {
     log_info(logger, "Creando la estructura de archivos y directorios nativos...");
-    int res; 
+    int res;
 
     res = crear_directorio_y_almacenar_ruta(config_storage.punto_montaje, "physical_blocks", &rutas_storage.ruta_physical_blocks, 0777);
     if (res == -1)
@@ -189,47 +189,6 @@ void inicializar_bitmap()
 
     munmap(bitmap_data, bitmap_size_bytes);
     fclose(bitmap_file);
-}
-
-void eliminar_directorio_recursivamente(const char *path)
-{
-    DIR *sub_directorio = opendir(path);
-    if (sub_directorio == NULL)
-    {
-        return;
-    }
-
-    struct dirent *entrada;
-
-    while ((entrada = readdir(sub_directorio)) != NULL)
-    {
-        if (strcmp(entrada->d_name, ".") == 0 || strcmp(entrada->d_name, "..") == 0)
-        {
-            continue;
-        }
-
-        int size_sub_ruta = snprintf(NULL, 0, "%s/%s", path, entrada->d_name);
-        char *sub_ruta = malloc(size_sub_ruta + 1);
-        snprintf(sub_ruta, size_sub_ruta + 1, "%s/%s", path, entrada->d_name);
-
-        if (entrada->d_type == DT_DIR)
-        {
-            eliminar_directorio_recursivamente(sub_ruta);
-        }
-        else
-        {
-            remove(sub_ruta);
-        }
-        free(sub_ruta);
-    }
-
-    closedir(sub_directorio);
-
-    int res = rmdir(path);
-    if (res == -1)
-    {
-        log_error(logger, "Error al eliminar el directorio: %s", path);
-    }
 }
 
 void crear_bloques_fisicos()
@@ -348,15 +307,15 @@ void hashear_bloques()
 void abrir_bitmap_existente()
 {
     log_info(logger, "Abriendo bitmap existente...");
-    FILE* bitmap_file = fopen(rutas_storage.ruta_bitmap, "r+");
-    if(!bitmap_file)
+    FILE *bitmap_file = fopen(rutas_storage.ruta_bitmap, "r+");
+    if (!bitmap_file)
     {
         log_error(logger, "Error al abrir el archivo de bitmap existente.");
         exit(EXIT_FAILURE);
     }
 
     int file_descriptor_bitmap = fileno(bitmap_file);
-    if(!file_descriptor_bitmap)
+    if (!file_descriptor_bitmap)
     {
         log_error(logger, "Error al obtener el file descriptor del bitmap.");
         fclose(bitmap_file);
@@ -375,39 +334,39 @@ void abrir_bitmap_existente()
     t_bitarray *bitarray = bitarray_create_with_mode(bitmap_data, bitmap_size_bytes, LSB_FIRST);
     log_info(logger, "Bitmap existente mapeado correctamente.");
 
-    //desmapearlo y cerrarlo aca?
+    // desmapearlo y cerrarlo aca?
     bitarray_destroy(bitarray);
     munmap(bitmap_data, bitmap_size_bytes);
     fclose(bitmap_file);
-    //chusmeemos esto, pongamonos de acuerdo :))
+    // chusmeemos esto, pongamonos de acuerdo :))
 }
 
-static int crear_directorio_y_almacenar_ruta(const char* ruta_absoluta, const char* nombre_directorio, char** destino, mode_t permisos)
+static int crear_directorio_y_almacenar_ruta(const char *ruta_absoluta, const char *nombre_directorio, char **destino, mode_t permisos)
 {
     *destino = string_from_format("%s/%s", ruta_absoluta, nombre_directorio);
-    
+
     if (*destino == NULL)
-        return -1; 
+        return -1;
 
     int respuesta = mkdir(*destino, permisos);
-    
-    return respuesta; 
+
+    return respuesta;
 }
 
-static int crear_archivo_y_almacenar_ruta(const char* ruta_absoluta, const char* nombre_archivo, char** destino)
+static int crear_archivo_y_almacenar_ruta(const char *ruta_absoluta, const char *nombre_archivo, char **destino)
 {
     *destino = string_from_format("%s/%s", ruta_absoluta, nombre_archivo);
 
     if (destino == NULL)
         return -1;
 
-    FILE* file = fopen(*destino, "w");
-    
+    FILE *file = fopen(*destino, "w");
+
     if (file == NULL)
         return -1;
 
     fclose(file);
-    
+
     return 0;
 }
 
@@ -416,7 +375,7 @@ void hashear_bloque_initial_file()
     log_info(logger, "Generando hash inicial para el bloque fisico 0...");
 
     FILE *hash_index = fopen(rutas_storage.ruta_blocks_hash_index, "w");
-    if(!hash_index)
+    if (!hash_index)
     {
         log_error(logger, "No se pudo abrir el blocks_hash_index.config para escritura.");
         return;
@@ -429,7 +388,7 @@ void hashear_bloque_initial_file()
     char *hash_bloque_fisico = crypto_md5(contenido_bloque, super_block.block_size);
     char *nombre_bloque = generar_nombre_bloque(id_bloque_fisico);
 
-    fprintf(hash_index, "%s=%s\n",hash_bloque_fisico, nombre_bloque);
+    fprintf(hash_index, "%s=%s\n", hash_bloque_fisico, nombre_bloque);
 
     free(hash_bloque_fisico);
     free(nombre_bloque);
@@ -440,7 +399,6 @@ void hashear_bloque_initial_file()
     marcar_bloque_cero_ocupado(id_bloque_fisico);
 
     log_info(logger, "Archivo blocks_hash_index.config inicializado con el bloque fisico 0");
-
 }
 
 void marcar_bloque_cero_ocupado(int bloque_index)
@@ -467,8 +425,8 @@ void marcar_bloque_cero_ocupado(int bloque_index)
 
     bitarray_set_bit(bitarray, bloque_index);
 
-    //log_info(logger, "bitarray_test_bit(bloque %d) = %d", bloque_index, bitarray_test_bit(bitarray, bloque_index));
-    //para verificar que está ocupado.
+    // log_info(logger, "bitarray_test_bit(bloque %d) = %d", bloque_index, bitarray_test_bit(bitarray, bloque_index));
+    // para verificar que está ocupado.
 
     msync(bitmap_data, bitmap_size_bytes, MS_SYNC); // sincronizar cambios al archivo
     bitarray_destroy(bitarray);
