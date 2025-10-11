@@ -21,7 +21,7 @@ void* registrar_interrupciones(void*)
 
     while (true)
     {
-        log_info(logger, "Recibiendo operación de Master");
+        log_info(logger, "## Listo para recibir interrupciones de Master");
         cod_op = recibir_operacion(socket_master_interrupt);
 
         switch (cod_op)

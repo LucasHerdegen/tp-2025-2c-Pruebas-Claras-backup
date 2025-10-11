@@ -84,14 +84,13 @@ void iniciar_conexiones(uint32_t id)
 
     if (cod_op != TAM_BLOQUE)
     {
-        log_error(logger, "No se recibio el tamanio de bloque... Terminando.");
+        log_error(logger, "No se recibio el tamaño de bloque... Terminando.");
         exit(EXIT_FAILURE);
     }
 
     t_list* storage_info = recibir_paquete(socket_storage);
 
     tam_pagina = *(uint32_t *)list_get(storage_info, 0);
-    log_info(logger, "Tamaño de bloque recibido: %d bytes", tam_pagina);
 
     list_destroy_and_destroy_elements(storage_info, free);
 
@@ -101,7 +100,8 @@ void iniciar_conexiones(uint32_t id)
         exit(EXIT_FAILURE);
     }
 
-    log_info(logger, "## Conexion con Storage establecida correctamente!");
+    log_info(logger, "## Conexion con Storage establecida correctamente! Tamaño de página: %u bytes",
+        tam_pagina);
 
     socket_master_escucha = crear_conexion(config_worker.ip_master, config_worker.puerto_master);
 

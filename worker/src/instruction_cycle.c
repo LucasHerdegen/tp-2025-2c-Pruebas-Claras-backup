@@ -206,7 +206,7 @@ void execute(Instruccion inst, uint32_t qid)
             }
 
             log_info(logger,
-                "Query %u: Acción: ESCRIBIR - Dirección Física: %u - Valor: %s",
+                "## Query %u: Acción: ESCRIBIR - Dirección Física: %u - Valor: %s",
                 qid, inst.dir_base, inst.contenido);
 
             break;
@@ -238,7 +238,7 @@ void execute(Instruccion inst, uint32_t qid)
             }
 
             log_info(logger,
-                "Query %u: Acción: LEER - Dirección Física: %u - Valor: %s",
+                "## Query %u: Acción: LEER - Dirección Física: %u - Valor: %s",
                 qid, inst.dir_base, buffer);
 
             free(buffer);

@@ -37,11 +37,11 @@ void iniciar_memoria_interna(void)
 
     if (!bitmap)
     {
-        log_error(logger, "No se pudo reservar bitmap");
+        log_error(logger, "No se pudo reservar bitmap... Terminando.");
         exit(EXIT_FAILURE);
     }
 
-    log_info(logger, "Memoria interna inicializada: %u bytes, %u páginas de %u bytes",
+    log_info(logger, "## Memoria interna inicializada: %u bytes, %u páginas de %u bytes",
              config_worker.tam_memoria, cant_paginas, tam_pagina);
 
     if (strcmp(config_worker.algoritmo_reemplazo, "LRU") == 0)
@@ -567,7 +567,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
     memcpy(dest_frame, data, tam_pagina);
     list_destroy_and_destroy_elements(respuesta, free);
 
-    log_info(logger, "Query %u: - Memoria Add - File: %s - Tag: %s - Pagina: %u - Marco: %d",
+    log_info(logger, "## Query %u: - Memoria Add - File: %s - Tag: %s - Pagina: %u - Marco: %d",
         qid, file, tag, page_number, frame_num);
     
     return SUCCESS;
