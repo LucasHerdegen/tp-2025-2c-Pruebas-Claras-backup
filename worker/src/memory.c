@@ -105,7 +105,7 @@ int search_free_frame(void)
     return FREE_FRAME_NOT_FOUND;
 }
 
-int find_owner_of_frame(uint64_t frame, FileTag* out_owner, uint32_t* out_page_index)
+int find_owner_of_frame(uint64_t frame, FileTag** out_owner, uint32_t* out_page_index)
 {
     for (int i = 0; i < list_size(file_tags); ++i)
     {
@@ -114,7 +114,7 @@ int find_owner_of_frame(uint64_t frame, FileTag* out_owner, uint32_t* out_page_i
         {
             if (ft->paginas[p].presencia && ft->paginas[p].frame_number == frame)
             {
-                if (out_owner) out_owner = ft;
+                if (out_owner) *out_owner = ft;
                 if (out_page_index) *out_page_index = p;
                 return OWNER_FOUND;
             }
@@ -195,17 +195,16 @@ int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t q
     bool found = 1 == 2;
     FileTag* victim_owner = NULL;
     uint32_t victim_page = 0;
-    uint64_t limit  = frame_pointer - 1;
+    uint64_t limit  = frame_pointer == 0 ?  cant_paginas : frame_pointer - 1 ;
     int frame_result;
     FileTag* ft_actual = NULL;
     uint32_t page_actual = 0;
     Page* pg = NULL;
-    int frame = -1;
 
     /* 1er vuelta */
     while (frame_pointer != limit && !found)
     {
-        frame_result = find_owner_of_frame(frame_pointer, ft_actual, &page_actual);
+        frame_result = find_owner_of_frame(frame_pointer, &ft_actual, &page_actual);
         
         if (frame_result == OWNER_NOT_FOUND)
         {
@@ -220,19 +219,15 @@ int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t q
             victim_owner = ft_actual;
             victim_page = page_actual;
             found = true;
-            frame = victim_owner->paginas[victim_page].frame_number;
         }
 
-        frame_pointer++;
-
-        if (frame_pointer == cant_paginas)
-            frame_pointer = 0;
+        frame_pointer = (frame_pointer + 1) % cant_paginas;
     }
 
     /* 2da vuelta*/
     while (frame_pointer != limit && !found)
     {
-        frame_result = find_owner_of_frame(frame_pointer, ft_actual, &page_actual);
+        frame_result = find_owner_of_frame(frame_pointer, &ft_actual, &page_actual);
 
         if (frame_result == OWNER_NOT_FOUND)
         {
@@ -247,35 +242,79 @@ int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t q
             victim_owner = ft_actual;
             victim_page = page_actual;
             found = true;
-
-            int flush_res = flush_page_to_storage(victim_owner, victim_page);
-
-            if (flush_res != SUCCESS)
-            {
-                log_error(logger, "Error: no se pudo flushear la página %u de %s:%s",
-                    page_actual, ft_actual->file, ft_actual->tag);
-
-                return MEMORY_INCONSISTENCY;
-            }
-
-            victim_owner->paginas[victim_page].modificado = false;
-            victim_owner->paginas[victim_page].en_storage = true;
-            
-            frame = victim_owner->paginas[victim_page].frame_number;
         }
         else
-            pg->modificado = false;
-
+            pg->uso = false;
         
-        frame_pointer++;
-
-        if (frame_pointer == cant_paginas)
-            frame_pointer = 0;
+        frame_pointer = (frame_pointer + 1) % cant_paginas;
     }
     
+    /* 3er vuelta */
+    while (frame_pointer != limit && !found)
+    {
+        frame_result = find_owner_of_frame(frame_pointer, &ft_actual, &page_actual);
+        
+        if (frame_result == OWNER_NOT_FOUND)
+        {
+            log_error(logger, "Error: no debería haber frame ocupado y que no le pertenezca a nadie");
+            exit(EXIT_FAILURE);
+        }
+
+        pg = &ft_actual->paginas[page_actual];
+
+        if (pg && !pg->uso && !pg->modificado)
+        {
+            victim_owner = ft_actual;
+            victim_page = page_actual;
+            found = true;
+        }
+
+        frame_pointer = (frame_pointer + 1) % cant_paginas;
+    }
     
-    
-    
+    /* 4ta vuelta*/
+    while (frame_pointer != limit && !found)
+    {
+        frame_result = find_owner_of_frame(frame_pointer, &ft_actual, &page_actual);
+
+        if (frame_result == OWNER_NOT_FOUND)
+        {
+            log_error(logger, "Error: no debería haber frame ocupado y que no le pertenezca a nadie");
+            exit(EXIT_FAILURE);
+        }
+
+        pg = &ft_actual->paginas[page_actual];
+
+        if (pg && !pg->uso && pg->modificado)
+        {
+            victim_owner = ft_actual;
+            victim_page = page_actual;
+            found = true;
+        }
+        else
+            pg->uso = false;
+        
+        frame_pointer = (frame_pointer + 1) % cant_paginas;
+    }
+
+    if (!found) 
+        return FREE_FRAME_NOT_FOUND;
+
+    int frame = victim_owner->paginas[victim_page].frame_number;
+
+    if (victim_owner->paginas[victim_page].modificado)
+    {
+        int flush_res = flush_page_to_storage(victim_owner, victim_page);
+
+        if (flush_res != 0)
+        {
+            log_error(logger, "flush_page_to_storage falló para %s:%s pag %u", victim_owner->file, victim_owner->tag, victim_page);
+            return FREE_FRAME_NOT_FOUND;
+        }
+        
+        victim_owner->paginas[victim_page].modificado = false;
+        victim_owner->paginas[victim_page].en_storage = true;
+    }
     
     // liberar la página del owner
     victim_owner->paginas[victim_page].presencia = false;
