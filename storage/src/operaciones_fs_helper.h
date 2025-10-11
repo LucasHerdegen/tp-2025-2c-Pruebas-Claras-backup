@@ -17,6 +17,14 @@ char *generar_path_bloque_logico(char *nombre_file, char *tag, int id_bloque_log
 
 void liberar_bloque_en_bitmap(int id_bloque);
 
+void marcar_bloque_ocupado_en_bitmap(int id_bloque);
+
+int buscar_bloque_libre_en_bitmap();
+
+bool escribir_bloque_fisico(char *path_bloque_fisico, void *data);
+
+bool existe_file_tag(char *file_name, char *tag);
+
 int obtener_id_bloque_del_config(t_config *config, char *hash);
 
 void *leer_contenido_bloque_fisico(int id_bloque_fisico);

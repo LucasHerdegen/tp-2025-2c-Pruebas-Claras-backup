@@ -209,6 +209,71 @@ int copiar_contenido_archivos(char *source_path, char *dest_path)
     return 0;
 }
 
+bool existe_file_tag(char *file_name, char *tag)
+{
+    char *ruta_tag = string_from_format("%s/%s/%s", rutas_storage.ruta_files, file_name, tag);
+    struct stat st = {0};
+    bool existe = (stat(ruta_tag, &st) == 0 && S_ISDIR(st.st_mode));
+    free(ruta_tag);
+    return existe;
+}
+
+bool escribir_bloque_fisico(char *path_bloque_fisico, void *data)
+{
+    // nota: importante abrir con wb+ para truncar el contenido original
+    FILE *archivo_bloque = fopen(path_bloque_fisico, "wb+");
+    if (archivo_bloque == NULL)
+    {
+        log_error(logger, "No se pudo abrir el bloque físico para escritura: %s", path_bloque_fisico);
+        return false;
+    }
+
+    size_t bytes_escritos = fwrite(data, 1, super_block.block_size, archivo_bloque);
+    if (bytes_escritos != super_block.block_size)
+    {
+        log_error(logger, "Error al escribir en el bloque físico: %s", path_bloque_fisico);
+        fclose(archivo_bloque);
+        return false;
+    }
+
+    fclose(archivo_bloque);
+    return true;
+}
+
+int buscar_bloque_libre_en_bitmap()
+{
+    t_bitarray *bitarray_temporal = bitarray_create_with_mode(
+        g_bitmap_data,
+        g_bitmap_size_bytes,
+        LSB_FIRST);
+
+    for (int i = 0; i < super_block.blocks_count; i++)
+    {
+        if (!bitarray_test_bit(bitarray_temporal, i))
+        {
+            bitarray_destroy(bitarray_temporal);
+            return i;
+        }
+    }
+
+    bitarray_destroy(bitarray_temporal);
+    return -1;
+}
+
+void marcar_bloque_ocupado_en_bitmap(int id_bloque)
+{
+    t_bitarray *bitarray_temporal = bitarray_create_with_mode(
+        g_bitmap_data,
+        g_bitmap_size_bytes,
+        LSB_FIRST);
+
+    bitarray_set_bit(bitarray_temporal, id_bloque);
+
+    bitarray_destroy(bitarray_temporal);
+
+    log_info(logger, "Bitmap: Se marcó como ocupado el bloque físico #%d.", id_bloque);
+}
+
 int copiar_directorio_recursivamente(const char *source_path, const char *parent_dest_path, const char *dest_dir_name)
 {
     DIR *dir;

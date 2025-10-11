@@ -343,9 +343,90 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag)
     return OPERACION_OK;
 }
 
-RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data)
+RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int id_bloque_logico)
 {
-    return ERROR_DESCONOCIDO;
+    usleep(config_storage.retardo_operaciones * 1000);
+
+    if (data == NULL)
+        return ERROR_DESCONOCIDO;
+
+    bool existe = existe_file_tag(file_name, tag);
+    if (!existe)
+        return TAG_INEXISTENTE;
+
+    METADATA *metadata = cargar_metadata(file_name, tag);
+
+    if (metadata == NULL)
+        return ERROR_DESCONOCIDO;
+
+    if (metadata->estado == COMMITED)
+    {
+        destruir_metadata(metadata);
+        return ESCRITURA_NO_PERMITIDA;
+    }
+
+    if (id_bloque_logico < 0 || id_bloque_logico >= list_size(metadata->bloques))
+    {
+        log_error(logger, "Escritura fallida: Bloque lógico #%d fuera de límites para '%s:%s'.", id_bloque_logico, file_name, tag);
+        destruir_metadata(metadata);
+        return LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+    }
+
+    int id_bloque_fisico_actual = *(int *)list_get(metadata->bloques, id_bloque_logico);
+    char *path_bloque_fisico_actual = generar_path_bloque_fisico(id_bloque_fisico_actual);
+
+    struct stat info_bloque;
+    if (stat(path_bloque_fisico_actual, &info_bloque) != 0)
+    {
+        log_error(logger, "Escritura fallida: No se pudo obtener información del bloque físico #%d.", id_bloque_fisico_actual);
+        free(path_bloque_fisico_actual);
+        destruir_metadata(metadata);
+        return ERROR_DESCONOCIDO;
+    }
+    usleep(config_storage.retardo_acceso_a_bloque * 1000);
+
+    RespuestaOperacionFS resultado = OPERACION_OK;
+
+    if (info_bloque.st_nlink == 1)
+    {
+        // escribir bloque fisico original
+        if (!escribir_bloque_fisico(path_bloque_fisico_actual, data))
+        {
+            resultado = ERROR_DESCONOCIDO;
+        }
+    }
+    else
+    {
+        int id_nuevo_bloque_fisico = buscar_bloque_libre_en_bitmap();
+
+        if (id_nuevo_bloque_fisico == -1)
+        {
+            resultado = ESPACIO_INSUFICIENTE;
+        }
+        else
+        {
+            marcar_bloque_ocupado_en_bitmap(id_nuevo_bloque_fisico);
+            char *path_nuevo_bloque_fisico = generar_path_bloque_fisico(id_nuevo_bloque_fisico);
+
+            if (escribir_bloque_fisico(path_nuevo_bloque_fisico, data))
+            {
+                list_replace(metadata->bloques, id_bloque_logico, &id_nuevo_bloque_fisico);
+                escribir_metadata(file_name, tag, metadata);
+                log_info(logger, "Bloque lógico #%d ahora apunta al nuevo bloque físico #%d.", id_bloque_logico, id_nuevo_bloque_fisico);
+            }
+            else
+            {
+                liberar_bloque_en_bitmap(id_nuevo_bloque_fisico);
+                resultado = ERROR_DESCONOCIDO;
+            }
+            free(path_nuevo_bloque_fisico);
+        }
+    }
+
+    free(path_bloque_fisico_actual);
+    destruir_metadata(metadata);
+
+    return resultado;
 }
 
 RespuestaLecturaFS leer_bloque(char *file_name, char *tag, int bloque_logico)
