@@ -188,6 +188,7 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
 // TODO: revisar esta función.
 RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino)
 {
+    usleep(config_storage.retardo_operaciones * 1000);
     log_info(logger, "Iniciando TAG_FILE: '%s:%s' -> '%s:%s'",
              file_origen, tag_origen, file_destino, tag_destino);
 
@@ -234,7 +235,7 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
 
     char *ruta_padre_destino = string_from_format("%s/%s", rutas_storage.ruta_files, file_destino);
 
-    int res_copia = copiar_directorio_recursivamente(ruta_tag_origen, ruta_padre_destino, tag_origen);
+    int res_copia = copiar_directorio(ruta_tag_origen, ruta_padre_destino);
 
     free(ruta_padre_destino);
 

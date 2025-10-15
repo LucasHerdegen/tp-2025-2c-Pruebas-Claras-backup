@@ -274,81 +274,89 @@ void marcar_bloque_ocupado_en_bitmap(int id_bloque)
     log_info(logger, "Bitmap: Se marcó como ocupado el bloque físico #%d.", id_bloque);
 }
 
-int copiar_directorio_recursivamente(const char *source_path, const char *parent_dest_path, const char *dest_dir_name)
+int copiar_contenido_archivo(const char *origen, const char *destino)
 {
-    DIR *dir;
-    struct dirent *entry;
-    struct stat stat_buf;
-    int res = 0;
-
-    char *destino_path = string_from_format("%s/%s", parent_dest_path, dest_dir_name);
-
-    if (mkdir(destino_path, 0777) != 0)
+    FILE *f_origen = fopen(origen, "rb");
+    FILE *f_destino = fopen(destino, "wb");
+    if (f_origen == NULL || f_destino == NULL)
     {
-
-        if (errno != EEXIST)
-        {
-            log_error(logger, "Error al crear directorio destino %s: %s", destino_path, strerror(errno));
-            free(destino_path);
-            return -1;
-        }
-    }
-
-    dir = opendir(source_path);
-    if (dir == NULL)
-    {
-        log_error(logger, "Error al abrir directorio fuente %s: %s", source_path, strerror(errno));
-        free(destino_path);
+        if (f_origen)
+            fclose(f_origen);
+        if (f_destino)
+            fclose(f_destino);
         return -1;
     }
 
-    while ((entry = readdir(dir)) != NULL)
+    char buffer[4096];
+    size_t bytes_leidos;
+    while ((bytes_leidos = fread(buffer, 1, sizeof(buffer), f_origen)) > 0)
     {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+        fwrite(buffer, 1, bytes_leidos, f_destino);
+    }
+
+    fclose(f_origen);
+    fclose(f_destino);
+    return 0;
+}
+
+int copiar_directorio(const char *origen, const char *destino)
+{
+    DIR *dir_origen;
+    struct dirent *entrada;
+    struct stat stat_buf;
+    int resultado = 0;
+
+    if (mkdir(destino, 0777) != 0 && errno != EEXIST)
+    {
+        log_error(logger, "Error al crear directorio destino %s: %s", destino, strerror(errno));
+        return -1;
+    }
+
+    if ((dir_origen = opendir(origen)) == NULL)
+    {
+        log_error(logger, "Error al abrir directorio fuente %s: %s", origen, strerror(errno));
+        return -1;
+    }
+
+    while ((entrada = readdir(dir_origen)) != NULL)
+    {
+        if (strcmp(entrada->d_name, ".") == 0 || strcmp(entrada->d_name, "..") == 0)
         {
             continue;
         }
 
-        char *entry_source_path = string_from_format("%s/%s", source_path, entry->d_name);
+        char *path_completo_origen = string_from_format("%s/%s", origen, entrada->d_name);
+        char *path_completo_destino = string_from_format("%s/%s", destino, entrada->d_name);
 
-        if (lstat(entry_source_path, &stat_buf) == -1)
+        if (lstat(path_completo_origen, &stat_buf) == -1)
         {
-            log_error(logger, "Error al obtener stat de %s: %s", entry_source_path, strerror(errno));
-            free(entry_source_path);
-            res = -1;
+            log_error(logger, "Error en lstat para %s: %s", path_completo_origen, strerror(errno));
+            resultado = -1;
             break;
         }
 
-        if (S_ISREG(stat_buf.st_mode))
+        if (S_ISDIR(stat_buf.st_mode))
         {
-            char *entry_dest_path = string_from_format("%s/%s", destino_path, entry->d_name);
-            if (copiar_contenido_archivos(entry_source_path, entry_dest_path) != 0)
+            if (copiar_directorio(path_completo_origen, path_completo_destino) != 0)
             {
-                res = -1;
-                log_error(logger, "Fallo al copiar archivo %s", entry_source_path);
-                free(entry_source_path);
-                free(entry_dest_path);
+                resultado = -1;
                 break;
             }
-            free(entry_dest_path);
         }
-        else if (S_ISDIR(stat_buf.st_mode))
+        else if (S_ISREG(stat_buf.st_mode))
         {
-
-            if (copiar_directorio_recursivamente(entry_source_path, destino_path, entry->d_name) != 0)
+            if (copiar_contenido_archivo(path_completo_origen, path_completo_destino) != 0)
             {
-                res = -1;
-                log_error(logger, "Fallo en la copia recursiva del subdirectorio %s", entry_source_path);
-                free(entry_source_path);
+                log_error(logger, "Error al copiar el archivo %s", path_completo_origen);
+                resultado = -1;
                 break;
             }
         }
 
-        free(entry_source_path);
+        free(path_completo_origen);
+        free(path_completo_destino);
     }
 
-    closedir(dir);
-    free(destino_path);
-
-    return res;
+    closedir(dir_origen);
+    return resultado;
 }
