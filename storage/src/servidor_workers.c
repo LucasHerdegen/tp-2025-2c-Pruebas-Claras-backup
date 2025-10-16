@@ -142,22 +142,22 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
             break;
         char *nombre_archivo = list_get(data, 0);
         char *tag = list_get(data, 1);
-        int numero_bloque = *(int *)list_get(data, 2);
+        int numero_bloque_logico = *(int *)list_get(data, 2);
 
-        RespuestaLecturaFS response = leer_bloque(nombre_archivo, tag, numero_bloque);
+        RespuestaLecturaFS response = leer_bloque(nombre_archivo, tag, numero_bloque_logico);
         t_paquete *paquete_respuesta = crear_paquete();
         paquete_respuesta->codigo_operacion = READ;
         agregar_a_paquete(paquete_respuesta, &response.res_cod_op, sizeof(RespuestaOperacionFS));
 
         if (response.res_cod_op == OPERACION_OK)
-            log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque);
+            log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque_logico);
         else
             log_error(logger, "Error al leer bloque por el worker '%d': %d", worker->id, response.res_cod_op);
 
         if (response.res_cod_op == OPERACION_OK)
         {
             // TODO: Recibir el Query ID desde el worker y usarlo en el log
-            log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque);
+            log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque_logico);
 
             agregar_a_paquete(paquete_respuesta, response.contenido, super_block.block_size);
 
