@@ -123,8 +123,11 @@ Instruccion decode(char* linea)
 void execute(Instruccion inst, uint32_t qid)
 {
     t_paquete* paquete = NULL;
+    t_list* storage_response = NULL;
     int res;
     int err;
+    int cod;
+    bool operation_result;
 
     switch (inst.tipo_instruccion)
     {
@@ -142,6 +145,25 @@ void execute(Instruccion inst, uint32_t qid)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 log_error(logger, "CREATE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
+            }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != CREATE_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo crear %s:%s.", inst.archivo, inst.tag);
+                return;
             }
 
             err = crear_filetag(inst.archivo, inst.tag);
@@ -181,6 +203,25 @@ void execute(Instruccion inst, uint32_t qid)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 log_error(logger, "TRUNCATE %s:%s %u", inst.archivo, inst.tag, inst.tamanio); 
                 exit(EXIT_FAILURE);
+            }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != TRUNCATE_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo truncar %s:%s. %u", inst.archivo, inst.tag, inst.tamanio);
+                return;
             }
 
             err = truncate_file(inst.archivo, inst.tag, inst.tamanio, qid);
@@ -271,6 +312,25 @@ void execute(Instruccion inst, uint32_t qid)
                 exit(EXIT_FAILURE);
             }
 
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != TAG_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo taggear %s:%s.", inst.archivo, inst.tag);
+                return;
+            }
+
             break;
 
         case COMMIT_FILE:
@@ -297,6 +357,25 @@ void execute(Instruccion inst, uint32_t qid)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 log_error(logger, "COMMIT %s:%s", inst.archivo, inst.tag);
                 exit(EXIT_FAILURE);
+            }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != COMMIT_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo commitear %s:%s.", inst.archivo, inst.tag);
+                return;
             }
 
             break;
@@ -327,6 +406,25 @@ void execute(Instruccion inst, uint32_t qid)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 log_error(logger, "DELETE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
+            }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != DELETE_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo eliminar %s:%s.", inst.archivo, inst.tag);
+                return;
             }
             
             err = delete_filetag(inst.archivo, inst.tag, qid);

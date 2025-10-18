@@ -738,6 +738,25 @@ int flush_file(const char* file, const char* tag)
         exit(EXIT_FAILURE);
     }
 
+    int cod = recibir_operacion(socket_storage);
+
+    if (cod != FLUSH_RESPONSE)
+    {
+        log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+        exit(EXIT_FAILURE);
+    }
+
+    t_list* storage_response = recibir_paquete(socket_storage);
+    bool operation_result = *(bool*)list_get(storage_response, 0);
+
+    list_destroy_and_destroy_elements(storage_response, free);
+
+    if (!operation_result)
+    {
+        log_error(logger, "Error: Storage no pudo flushear %s:%s.", file, tag);
+        return MEMORY_INCONSISTENCY;
+    }
+
     log_info(logger, "FLUSH %s:%s -> %u páginas modificadas", file, tag, modified_count);
 
     return SUCCESS;
