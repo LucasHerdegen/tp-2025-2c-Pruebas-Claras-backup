@@ -210,9 +210,9 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *file = list_get(data, 0);
         char *tag = list_get(data, 1);
         int id_bloque_logico = *(int *)list_get(data, 2);
-        void *data = list_get(data, 3);
+        void *buffer_a_escribir = list_get(data, 3);
 
-        RespuestaOperacionFS response = escribir_bloque(file, tag, data, id_bloque_logico);
+        RespuestaOperacionFS response = escribir_bloque(file, tag, buffer_a_escribir, id_bloque_logico);
         response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - Bloque Escrito [%s:%s] - Bloque Lógico: [%d]", 0, file, tag, id_bloque_logico) : log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
         break;
     }

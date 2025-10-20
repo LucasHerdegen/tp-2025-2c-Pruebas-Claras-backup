@@ -373,7 +373,7 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
         return LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
     }
 
-    int id_bloque_fisico_actual = *(int *)list_get(metadata->bloques, id_bloque_logico);
+    int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, id_bloque_logico);
     char *path_bloque_fisico_actual = generar_path_bloque_fisico(id_bloque_fisico_actual);
 
     struct stat info_bloque;
@@ -411,7 +411,7 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
 
             if (escribir_bloque_fisico(path_nuevo_bloque_fisico, data))
             {
-                list_replace(metadata->bloques, id_bloque_logico, &id_nuevo_bloque_fisico);
+                list_replace(metadata->bloques, id_bloque_logico, (void *)(intptr_t)id_nuevo_bloque_fisico);
                 escribir_metadata(file_name, tag, metadata);
                 log_info(logger, "Bloque lógico #%d ahora apunta al nuevo bloque físico #%d.", id_bloque_logico, id_nuevo_bloque_fisico);
             }
