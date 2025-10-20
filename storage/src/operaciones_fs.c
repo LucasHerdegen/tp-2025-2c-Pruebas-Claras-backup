@@ -307,7 +307,7 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag)
 
     for (int i = 0; i < list_size(metadata->bloques); i++)
     {
-        int id_bloque_fisico_actual = *(int *)list_get(metadata->bloques, i);
+        int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, i);
 
         void *contenido = leer_contenido_bloque_fisico(id_bloque_fisico_actual);
         sleep(config_storage.retardo_acceso_a_bloque / 1000);
@@ -445,14 +445,17 @@ RespuestaLecturaFS leer_bloque(char *file_name, char *tag, int bloque_logico)
         return respuesta;
     }
 
+    log_info(logger, "Metricas: bloque logico solicitado: %d, cantidad de bloques en el file: %d", bloque_logico, list_size(metadata->bloques));
+
     if (bloque_logico < 0 || bloque_logico >= list_size(metadata->bloques))
     {
         destruir_metadata(metadata);
         respuesta.res_cod_op = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+        log_error(logger, "Lectura fallida: Bloque lógico #%d fuera de límites para '%s:%s'.", bloque_logico, file_name, tag);
         return respuesta;
     }
 
-    int id_bloque_fisico = *(int *)list_get(metadata->bloques, bloque_logico);
+    int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, bloque_logico);
 
     respuesta.res_cod_op = OPERACION_OK;
     respuesta.contenido = leer_contenido_bloque_fisico(id_bloque_fisico);
@@ -495,7 +498,7 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag)
 
     for (int i = 0; i < list_size(metadata->bloques); i++)
     {
-        int id_bloque_fisico = *(int *)list_get(metadata->bloques, i);
+        int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, i);
         char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
 
         struct stat info_bloque;
