@@ -28,17 +28,6 @@ typedef struct
 
 typedef enum
 {
-    CREAR_FILE,
-    TRUNCAR_FILE,
-    TAG_FILE,
-    COMMIT_TAG,
-    ESCRIBIR_BLOQUE,
-    LEER_BLOQUE,
-    ELIMINAR_TAG
-} OperacionFS;
-
-typedef enum
-{
     OPERACION_OK,
     FILE_YA_EXISTE,
     FILE_INEXISTENTE,

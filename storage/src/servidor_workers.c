@@ -182,6 +182,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *tag_origen = list_get(data, 1);
         char *file_destino = list_get(data, 2);
         char *tag_destino = list_get(data, 3);
+        log_info(logger, "Taggeando archivo %s:%s a %s:%s", file_origen, tag_origen, file_destino, tag_destino);
 
         RespuestaOperacionFS response = tag_file(file_origen, tag_origen, file_destino, tag_destino);
 
@@ -202,12 +203,17 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
 
         break;
     }
-    case FLUSH:
+    case ESCRIBIR_BLOQUE:
     {
         if (mockeando)
             break;
-        // Aca se manejarían las operaciones específicas del worker
-        log_info(logger, "Operación %d recibida del worker '%d'", op, worker->id);
+        char *file = list_get(data, 0);
+        char *tag = list_get(data, 1);
+        int id_bloque_logico = *(int *)list_get(data, 2);
+        void *data = list_get(data, 3);
+
+        RespuestaOperacionFS response = escribir_bloque(file, tag, data, id_bloque_logico);
+        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - Bloque Escrito [%s:%s] - Bloque Lógico: [%d]", 0, file, tag, id_bloque_logico) : log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
         break;
     }
     case DELETE:

@@ -154,7 +154,7 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
 
         for (int i = current_blocks - 1; i >= target_blocks; i--)
         {
-            int id_bloque_fisico = *(int *)list_get(metadata->bloques, i);
+            int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, i);
             char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
             char *path_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
 
