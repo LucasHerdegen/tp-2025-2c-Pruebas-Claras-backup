@@ -336,7 +336,7 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag)
             int id_bloque_existente = obtener_id_bloque_del_config(config_index, hash);
             if (id_bloque_fisico_actual != id_bloque_existente)
             {
-                list_replace(metadata->bloques, i, &id_bloque_existente);
+                list_replace(metadata->bloques, i, (void *)(intptr_t)id_bloque_existente);
                 liberar_bloque_en_bitmap(id_bloque_fisico_actual);
                 log_info(logger, "Deduplicación: Bloque lógico %d reasignado de %d a %d.", i, id_bloque_fisico_actual, id_bloque_existente);
             }
