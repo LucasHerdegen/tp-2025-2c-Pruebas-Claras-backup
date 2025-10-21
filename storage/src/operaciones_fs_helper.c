@@ -166,49 +166,6 @@ void liberar_bloque_en_bitmap(int id_bloque)
     log_info(logger, "Bitmap: Se liberó el bloque físico #%d.", id_bloque);
 }
 
-int copiar_contenido_archivos(char *source_path, char *dest_path)
-{
-    FILE *source_file = fopen(source_path, "rb");
-    if (source_file == NULL)
-    {
-        log_error(logger, "Error al abrir archivo fuente %s: %s", source_path, strerror(errno));
-        return -1;
-    }
-
-    FILE *dest_file = fopen(dest_path, "wb");
-    if (dest_file == NULL)
-    {
-        log_error(logger, "Error al crear archivo destino %s: %s", dest_path, strerror(errno));
-        fclose(source_file);
-        return -1;
-    }
-
-    char buffer[4096];
-    size_t n;
-    while ((n = fread(buffer, 1, sizeof(buffer), source_file)) > 0)
-    {
-        if (fwrite(buffer, 1, n, dest_file) != n)
-        {
-            log_error(logger, "Error de escritura en archivo destino %s: %s", dest_path, strerror(errno));
-            fclose(source_file);
-            fclose(dest_file);
-            return -1;
-        }
-    }
-
-    if (ferror(source_file))
-    {
-        log_error(logger, "Error de lectura en archivo fuente %s: %s", source_path, strerror(errno));
-        fclose(source_file);
-        fclose(dest_file);
-        return -1;
-    }
-
-    fclose(source_file);
-    fclose(dest_file);
-    return 0;
-}
-
 bool existe_file_tag(char *file_name, char *tag)
 {
     char *ruta_tag = string_from_format("%s/%s/%s", rutas_storage.ruta_files, file_name, tag);
@@ -274,7 +231,7 @@ void marcar_bloque_ocupado_en_bitmap(int id_bloque)
     log_info(logger, "Bitmap: Se marcó como ocupado el bloque físico #%d.", id_bloque);
 }
 
-int copiar_contenido_archivo(const char *origen, const char *destino)
+int copiar_archivo(const char *origen, const char *destino)
 {
     FILE *f_origen = fopen(origen, "rb");
     FILE *f_destino = fopen(destino, "wb");
@@ -286,77 +243,13 @@ int copiar_contenido_archivo(const char *origen, const char *destino)
             fclose(f_destino);
         return -1;
     }
-
     char buffer[4096];
     size_t bytes_leidos;
     while ((bytes_leidos = fread(buffer, 1, sizeof(buffer), f_origen)) > 0)
     {
         fwrite(buffer, 1, bytes_leidos, f_destino);
     }
-
     fclose(f_origen);
     fclose(f_destino);
     return 0;
-}
-
-int copiar_directorio(const char *origen, const char *destino)
-{
-    DIR *dir_origen;
-    struct dirent *entrada;
-    struct stat stat_buf;
-    int resultado = 0;
-
-    if (mkdir(destino, 0777) != 0 && errno != EEXIST)
-    {
-        log_error(logger, "Error al crear directorio destino %s: %s", destino, strerror(errno));
-        return -1;
-    }
-
-    if ((dir_origen = opendir(origen)) == NULL)
-    {
-        log_error(logger, "Error al abrir directorio fuente %s: %s", origen, strerror(errno));
-        return -1;
-    }
-
-    while ((entrada = readdir(dir_origen)) != NULL)
-    {
-        if (strcmp(entrada->d_name, ".") == 0 || strcmp(entrada->d_name, "..") == 0)
-        {
-            continue;
-        }
-
-        char *path_completo_origen = string_from_format("%s/%s", origen, entrada->d_name);
-        char *path_completo_destino = string_from_format("%s/%s", destino, entrada->d_name);
-
-        if (lstat(path_completo_origen, &stat_buf) == -1)
-        {
-            log_error(logger, "Error en lstat para %s: %s", path_completo_origen, strerror(errno));
-            resultado = -1;
-            break;
-        }
-
-        if (S_ISDIR(stat_buf.st_mode))
-        {
-            if (copiar_directorio(path_completo_origen, path_completo_destino) != 0)
-            {
-                resultado = -1;
-                break;
-            }
-        }
-        else if (S_ISREG(stat_buf.st_mode))
-        {
-            if (copiar_contenido_archivo(path_completo_origen, path_completo_destino) != 0)
-            {
-                log_error(logger, "Error al copiar el archivo %s", path_completo_origen);
-                resultado = -1;
-                break;
-            }
-        }
-
-        free(path_completo_origen);
-        free(path_completo_destino);
-    }
-
-    closedir(dir_origen);
-    return resultado;
 }

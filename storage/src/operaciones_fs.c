@@ -189,83 +189,97 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
 RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino)
 {
     usleep(config_storage.retardo_operaciones * 1000);
+
     log_info(logger, "Iniciando TAG_FILE: '%s:%s' -> '%s:%s'",
              file_origen, tag_origen, file_destino, tag_destino);
 
     RespuestaOperacionFS resultado = OPERACION_OK;
     struct stat st = {0};
 
-    // origen
     char *ruta_file_origen = string_from_format("%s/%s", rutas_storage.ruta_files, file_origen);
     char *ruta_tag_origen = string_from_format("%s/%s", ruta_file_origen, tag_origen);
-
-    // destino
     char *ruta_file_destino = string_from_format("%s/%s", rutas_storage.ruta_files, file_destino);
     char *ruta_tag_destino = string_from_format("%s/%s", ruta_file_destino, tag_destino);
+    char *ruta_logical_blocks_destino = string_from_format("%s/logical_blocks", ruta_tag_destino);
+    char *ruta_metadata_origen = generar_path_metadata(file_origen, tag_origen);
+    char *ruta_metadata_destino = generar_path_metadata(file_destino, tag_destino);
 
-    // verifico si el file:tag origen existe
     if (stat(ruta_tag_origen, &st) != 0 || !S_ISDIR(st.st_mode))
     {
-        log_error(logger, "Error en TAG_FILE: El Tag de origen '%s:%s' no existe.", file_origen, tag_origen);
         resultado = TAG_INEXISTENTE;
         goto liberar_rutas;
     }
 
-    // verifico si el file:tag destino existe
-    if (stat(ruta_tag_destino, &st) == 0 && S_ISDIR(st.st_mode))
+    // verificar si el destino ya existe
+    if (stat(ruta_tag_destino, &st) == 0)
     {
-        log_error(logger, "Error en TAG_FILE: El Tag de destino '%s:%s' ya existe.", file_destino, tag_destino);
         resultado = FILE_YA_EXISTE;
         goto liberar_rutas;
     }
 
-    if (strcmp(file_origen, file_destino) != 0)
+    // si el file destino no existe, lo creo
+    if (stat(ruta_file_destino, &st) != 0)
     {
-        if (stat(ruta_file_destino, &st) != 0)
+        if (mkdir(ruta_file_destino, 0777) != 0)
         {
-            if (mkdir(ruta_file_destino, 0777) != 0)
-            {
-                log_error(logger, "Error en TAG_FILE: No se pudo crear el directorio File destino '%s'.", file_destino);
-                resultado = ERROR_DESCONOCIDO;
-                goto liberar_rutas;
-            }
-            log_info(logger, "Directorio File destino '%s' creado.", file_destino);
-        }
-    }
-
-    char *ruta_padre_destino = string_from_format("%s/%s", rutas_storage.ruta_files, file_destino);
-
-    int res_copia = copiar_directorio(ruta_tag_origen, ruta_padre_destino);
-
-    free(ruta_padre_destino);
-
-    if (res_copia != 0)
-    {
-        log_error(logger, "Error en TAG_FILE: Falló la copia recursiva del directorio de Tag. system() retornó %d", res_copia);
-        resultado = ERROR_DESCONOCIDO;
-
-        goto liberar_rutas;
-    }
-
-    char *ruta_tag_copiado_temporal = string_from_format("%s/%s", ruta_file_destino, tag_origen);
-
-    if (strcmp(tag_origen, tag_destino) != 0 || strcmp(file_origen, file_destino) != 0)
-    {
-        if (rename(ruta_tag_copiado_temporal, ruta_tag_destino) != 0)
-        {
-            log_error(logger, "Error en TAG_FILE: Falló el renombramiento de '%s' a '%s'.", ruta_tag_copiado_temporal, ruta_tag_destino);
             resultado = ERROR_DESCONOCIDO;
-            free(ruta_tag_copiado_temporal);
             goto liberar_rutas;
         }
     }
-    free(ruta_tag_copiado_temporal);
+
+    // cargar la metadata del tag de origen para saber que bloques usa
+    METADATA *metadata_origen = cargar_metadata(file_origen, tag_origen);
+    if (metadata_origen == NULL)
+    {
+        resultado = ERROR_DESCONOCIDO;
+        goto liberar_rutas;
+    }
+
+    // crear la estructura de directorios para el tag de destino
+    if (mkdir(ruta_tag_destino, 0777) != 0 || mkdir(ruta_logical_blocks_destino, 0777) != 0)
+    {
+        log_error(logger, "Error en TAG_FILE: No se pudo crear la estructura de directorios destino.");
+        resultado = ERROR_DESCONOCIDO;
+        destruir_metadata(metadata_origen);
+        goto liberar_rutas;
+    }
+
+    // recrear los hardlinks originales en el nuevo tag
+    log_info(logger, "Recreando hard links para el nuevo tag...");
+    for (int i = 0; i < list_size(metadata_origen->bloques); i++)
+    {
+        int id_bloque_fisico = (int)(intptr_t)list_get(metadata_origen->bloques, i);
+
+        char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
+        char *path_nuevo_bloque_logico = generar_path_bloque_logico(file_destino, tag_destino, i);
+
+        usleep(config_storage.retardo_acceso_a_bloque * 1000);
+
+        if (link(path_bloque_fisico, path_nuevo_bloque_logico) != 0)
+        {
+            log_error(logger, "Error en TAG_FILE: Falló al recrear el hard link para el bloque %d.", i);
+            resultado = ERROR_DESCONOCIDO;
+            free(path_bloque_fisico);
+            free(path_nuevo_bloque_logico);
+            destruir_metadata(metadata_origen);
+            goto liberar_rutas;
+        }
+
+        free(path_bloque_fisico);
+        free(path_nuevo_bloque_logico);
+    }
+    destruir_metadata(metadata_origen);
+
+    if (copiar_archivo(ruta_metadata_origen, ruta_metadata_destino) != 0)
+    {
+        log_error(logger, "Error en TAG_FILE: Falló al copiar el archivo metadata.config.");
+        resultado = ERROR_DESCONOCIDO;
+        goto liberar_rutas;
+    }
 
     METADATA *metadata_destino = cargar_metadata(file_destino, tag_destino);
-
     if (metadata_destino == NULL)
     {
-        log_error(logger, "Error en TAG_FILE: No se pudo cargar el metadata del Tag destino '%s:%s' luego de la copia.", file_destino, tag_destino);
         resultado = ERROR_DESCONOCIDO;
         goto liberar_rutas;
     }
@@ -274,14 +288,16 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
     escribir_metadata(file_destino, tag_destino, metadata_destino);
     destruir_metadata(metadata_destino);
 
-    log_info(logger, "TAG_FILE de '%s:%s' a '%s:%s' finalizado exitosamente. Nuevo Tag en WORK_IN_PROGRESS.",
-             file_origen, tag_origen, file_destino, tag_destino);
+    log_info(logger, "TAG_FILE finalizado. Nuevo Tag '%s:%s' en WORK_IN_PROGRESS.", file_destino, tag_destino);
 
 liberar_rutas:
     free(ruta_file_origen);
     free(ruta_tag_origen);
     free(ruta_file_destino);
     free(ruta_tag_destino);
+    free(ruta_logical_blocks_destino);
+    free(ruta_metadata_origen);
+    free(ruta_metadata_destino);
 
     return resultado;
 }

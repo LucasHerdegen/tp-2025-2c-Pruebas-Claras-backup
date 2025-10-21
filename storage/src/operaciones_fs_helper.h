@@ -33,10 +33,6 @@ char *generar_nombre_bloque(int id_bloque_fisico);
 
 void agregar_linea_al_indice_en_disco(char *hash, char *nombre_bloque);
 
-int copiar_contenido_archivos(char *source_path, char *dest_path);
-
-int copiar_contenido_archivo(const char *origen, const char *destino);
-
-int copiar_directorio(const char *origen, const char *destino);
+int copiar_archivo(const char *origen, const char *destino);
 
 #endif

@@ -16,6 +16,7 @@ typedef struct
 } METADATA;
 
 void destruir_metadata(METADATA *metadata);
+char *generar_path_metadata(char *nombre_file, char *tag);
 void escribir_metadata(char *nombre_file, char *tag, METADATA *metadata);
 METADATA *cargar_metadata(char *nombre_file, char *tag);
 
