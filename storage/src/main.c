@@ -48,7 +48,22 @@ int main(int argc, char *argv[])
 
     inicializar_filesystem();
 
-    // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE 
+    log_info(logger, "Config General: \n PUERTO_ESCUCHA: %s \n FRESH_START: %s \n PUNTO_MONTAJE: %s \n RETARDO_OPERACION: %d \n RETARDO_ACCESO_BLOQUE: %d \n LOG_LEVEL: %d \n",
+             config_storage.puerto_escucha,
+             config_storage.fresh_start ? "TRUE" : "FALSE",
+             config_storage.punto_montaje,
+             config_storage.retardo_operaciones,
+             config_storage.retardo_acceso_a_bloque,
+             config_storage.log_level);
+
+    log_info(logger, "Config SuperBlock: \n FS_SIZE: %d \n BLOCK_SIZE: %d \n BLOCKS_COUNT: %d \n",
+             super_block.fs_size,
+             super_block.block_size,
+             super_block.blocks_count);
+
+    log_warning(logger, "----- Inicia Traza de Ejecucion -----");
+
+    // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE
     lanzar_servidor_workers();
 
     while (1)

@@ -163,7 +163,8 @@ void liberar_bloque_en_bitmap(int id_bloque)
 
     bitarray_destroy(bitarray_temporal);
 
-    log_info(logger, "Bitmap: Se liberó el bloque físico #%d.", id_bloque);
+    // TODO: Agregar el QUERY_ID
+    log_info(logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", 0, id_bloque);
 }
 
 bool existe_file_tag(char *file_name, char *tag)
@@ -228,7 +229,8 @@ void marcar_bloque_ocupado_en_bitmap(int id_bloque)
 
     bitarray_destroy(bitarray_temporal);
 
-    log_info(logger, "Bitmap: Se marcó como ocupado el bloque físico #%d.", id_bloque);
+    // TODO: Agregar el QUERY_ID
+    log_info(logger, "##%d - Bloque Físico Reservado - Número de Bloque: %d", 0, id_bloque);
 }
 
 int copiar_archivo(const char *origen, const char *destino)

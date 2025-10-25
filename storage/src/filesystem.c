@@ -9,25 +9,20 @@ static int crear_archivo_y_almacenar_ruta(const char *ruta_absoluta, const char 
 
 void inicializar_filesystem()
 {
+    char *path_superblock = string_from_format("%s/superblock.config", config_storage.punto_montaje);
+    config_superblock = config_create(path_superblock);
+    super_block.block_size = config_get_int_value(config_superblock, "BLOCK_SIZE");
+    super_block.fs_size = config_get_int_value(config_superblock, "FS_SIZE");
+    super_block.blocks_count = super_block.fs_size / super_block.block_size;
+    free(path_superblock);
+
     if (config_storage.fresh_start)
     {
-        log_info(logger, "Iniciando el File System desde cero...");
-
-        char *path_superblock = string_from_format("%s/superblock.config", config_storage.punto_montaje);
-        config_superblock = config_create(path_superblock);
-        free(path_superblock);
-        super_block.block_size = config_get_int_value(config_superblock, "BLOCK_SIZE");
-        super_block.fs_size = config_get_int_value(config_superblock, "FS_SIZE");
-        super_block.blocks_count = super_block.fs_size / super_block.block_size;
-
         limpiar_directorio();
 
         crear_estructuras();
 
         crear_bloques_fisicos();
-
-        // hashear_bloques();
-        // pinchó hasheo. La dejo por las dudas
 
         inicializar_bitmap();
 
@@ -45,8 +40,6 @@ void inicializar_filesystem()
 
 void limpiar_directorio()
 {
-    log_info(logger, "Limpiando el directorio de montaje...");
-
     DIR *directorio_raiz;
     struct dirent *entrada;
 
@@ -81,13 +74,10 @@ void limpiar_directorio()
     }
 
     closedir(directorio_raiz);
-
-    log_info(logger, "Directorio limpio!");
 }
 
 void crear_estructuras()
 {
-    log_info(logger, "Creando la estructura de archivos y directorios nativos...");
     int res;
 
     res = crear_directorio_y_almacenar_ruta(config_storage.punto_montaje, "physical_blocks", &rutas_storage.ruta_physical_blocks, 0777);
@@ -117,14 +107,10 @@ void crear_estructuras()
         log_error(logger, "Error al crear el archivo de índice de bloques.");
         exit(EXIT_FAILURE);
     }
-
-    log_info(logger, "Estructuras creadas exitosamente.");
 }
 
 void cargar_bitmap_en_memoria()
 {
-    log_info(logger, "Mapeando el bitmap en memoria...");
-
     FILE *bitmap_file = fopen(rutas_storage.ruta_bitmap, "r+");
     if (bitmap_file == NULL)
     {
@@ -151,8 +137,6 @@ void cargar_bitmap_en_memoria()
 
 void inicializar_bitmap()
 {
-    log_info(logger, "Inicializando el bitmap...");
-
     FILE *bitmap_file = fopen(rutas_storage.ruta_bitmap, "w+");
     if (bitmap_file == NULL)
     {
@@ -193,8 +177,6 @@ void inicializar_bitmap()
 
 void crear_bloques_fisicos()
 {
-    log_info(logger, "Creando archivos de bloques físicos...");
-
     int digitos_por_bloque = (super_block.blocks_count > 1) ? (int)ceil(log10(super_block.blocks_count)) : 1;
 
     for (int i = 0; i < super_block.blocks_count; i++)
@@ -223,8 +205,6 @@ void crear_bloques_fisicos()
         fclose(bloque_físico);
         free(ruta_bloque);
     }
-
-    log_info(logger, "Archivos de bloques físicos creados correctamente.");
 }
 
 void cargar_filesystem_preexistente()
@@ -301,7 +281,6 @@ void hashear_bloques()
     }
 
     fclose(hash_index);
-    log_info(logger, "Archivo blocks_hash_index.config generado correctamente.");
 }
 
 void abrir_bitmap_existente()
@@ -372,8 +351,6 @@ static int crear_archivo_y_almacenar_ruta(const char *ruta_absoluta, const char 
 
 void hashear_bloque_initial_file()
 {
-    log_info(logger, "Generando hash inicial para el bloque fisico 0...");
-
     FILE *hash_index = fopen(rutas_storage.ruta_blocks_hash_index, "w");
     if (!hash_index)
     {
@@ -397,8 +374,6 @@ void hashear_bloque_initial_file()
     fclose(hash_index);
 
     marcar_bloque_cero_ocupado(id_bloque_fisico);
-
-    log_info(logger, "Archivo blocks_hash_index.config inicializado con el bloque fisico 0");
 }
 
 void marcar_bloque_cero_ocupado(int bloque_index)
@@ -432,6 +407,4 @@ void marcar_bloque_cero_ocupado(int bloque_index)
     bitarray_destroy(bitarray);
     munmap(bitmap_data, bitmap_size_bytes);
     fclose(bitmap_file);
-
-    log_info(logger, "Bloque %d marcado como ocupado en el bitmap.", bloque_index);
 }

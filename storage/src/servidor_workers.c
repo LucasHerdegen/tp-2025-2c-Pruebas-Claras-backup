@@ -58,7 +58,6 @@ static void *handle_conexion_worker(void *arg)
 static void *servidor_workers(void *args)
 {
     char *puerto = strdup(config_storage.puerto_escucha);
-    log_info(logger, "Iniciando el servidor de Workers en el puerto %s...", puerto);
     int socket_servidor = iniciar_servidor(puerto);
 
     while (1)
@@ -106,6 +105,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     t_paquete *res_paquete = crear_paquete();
     // * Si queres mockear todos los resultados ajusta esta variable a true.
     bool mockeando = false;
+    uint32_t query_id = *(uint32_t *)list_get(data, 0);
 
     switch (op)
     {
@@ -113,12 +113,14 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     {
         if (mockeando)
             break;
-        char *file = list_get(data, 0);
-        char *tag = list_get(data, 1);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
 
         RespuestaOperacionFS response = crear_file(file, tag);
 
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Creado [%s:%s]", 0, file, tag) : log_error(logger, "Error al crear archivo por el worker '%d': %d", worker->id, response);
+        response == OPERACION_OK
+            ? log_info(logger, "##%d - File Creado %s:%s", query_id, file, tag)
+            : log_error(logger, "Error al crear archivo por el worker '%d': %d", worker->id, response);
 
         break;
     }
@@ -126,13 +128,13 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     {
         if (mockeando)
             break;
-        char *file = list_get(data, 0);
-        char *tag = list_get(data, 1);
-        uint32_t tamanio = *(uint32_t *)list_get(data, 2);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
+        uint32_t tamanio = *(uint32_t *)list_get(data, 3);
 
         RespuestaOperacionFS response = truncar_archivo(file, tag, tamanio);
 
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Truncado [%s:%s] - Tamaño: [%d]", 0, file, tag, tamanio) : log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
+        response == OPERACION_OK ? log_info(logger, "##%d - File Truncado %s:%s - Tamaño: %d", query_id, file, tag, tamanio) : log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
 
         break;
     }
@@ -140,16 +142,16 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     {
         if (mockeando)
             break;
-        char *nombre_archivo = list_get(data, 0);
-        char *tag = list_get(data, 1);
-        int numero_bloque_logico = *(int *)list_get(data, 2);
+        char *nombre_archivo = list_get(data, 1);
+        char *tag = list_get(data, 2);
+        int numero_bloque_logico = *(int *)list_get(data, 3);
 
         RespuestaLecturaFS response = leer_bloque(nombre_archivo, tag, numero_bloque_logico);
 
         // TODO: Borrar estos logs luego de estar 100% de que funciona
         if (response.res_cod_op == OPERACION_OK && response.contenido != NULL)
         {
-            log_info(logger, "Contenido: [%s]", (char *)response.contenido);
+            log_info(logger, "[LOG TEMPORAL] Contenido: [%s]", (char *)response.contenido);
         }
 
         t_paquete *paquete_respuesta = crear_paquete();
@@ -159,8 +161,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
 
         if (response.res_cod_op == OPERACION_OK)
         {
-            // TODO: Recibir el Query ID desde el worker y usarlo en el log
-            log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque_logico);
+            log_info(logger, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d", query_id, nombre_archivo, tag, numero_bloque_logico);
 
             agregar_a_paquete(paquete_respuesta, response.contenido, super_block.block_size);
 
@@ -176,20 +177,19 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
 
         break;
     }
-    // TODO: revisar log de nuevo file:tag creado. No tendria que ir el nuevo?
+
     case TAG:
     {
         if (mockeando)
             break;
-        char *file_origen = list_get(data, 0);
-        char *tag_origen = list_get(data, 1);
-        char *file_destino = list_get(data, 2);
-        char *tag_destino = list_get(data, 3);
-        log_info(logger, "Taggeando archivo %s:%s a %s:%s", file_origen, tag_origen, file_destino, tag_destino);
+        char *file_origen = list_get(data, 1);
+        char *tag_origen = list_get(data, 2);
+        char *file_destino = list_get(data, 3);
+        char *tag_destino = list_get(data, 4);
 
         RespuestaOperacionFS response = tag_file(file_origen, tag_origen, file_destino, tag_destino);
 
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - Tag Creado [%s:%s]", 0, file_destino, tag_destino) : log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker->id, response);
+        response == OPERACION_OK ? log_info(logger, "##%d - Tag Creado %s:%s", query_id, file_destino, tag_destino) : log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker->id, response);
 
         break;
     }
@@ -197,12 +197,12 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     {
         if (mockeando)
             break;
-        char *file = list_get(data, 0);
-        char *tag = list_get(data, 1);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
 
         RespuestaOperacionFS response = commit_tag(file, tag);
 
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - Commit Realizado [%s:%s]", 0, file, tag) : log_error(logger, "Error al commitear archivo por el worker '%d': %d", worker->id, response);
+        response == OPERACION_OK ? log_info(logger, "##%d - Commit de File:Tag %s:%s", query_id, file, tag) : log_error(logger, "Error al commitear archivo por el worker '%d': %d", worker->id, response);
 
         break;
     }
@@ -210,23 +210,24 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
     {
         if (mockeando)
             break;
-        char *file = list_get(data, 0);
-        char *tag = list_get(data, 1);
-        int id_bloque_logico = *(int *)list_get(data, 2);
-        void *buffer_a_escribir = list_get(data, 3);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
+        int id_bloque_logico = *(int *)list_get(data, 3);
+        void *buffer_a_escribir = list_get(data, 4);
 
         RespuestaOperacionFS response = escribir_bloque(file, tag, buffer_a_escribir, id_bloque_logico);
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - Bloque Escrito [%s:%s] - Bloque Lógico: [%d]", 0, file, tag, id_bloque_logico) : log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
+
+        response == OPERACION_OK ? log_info(logger, "##%d - Bloque Lógico Escrito %s:%s - Número de Bloque: %d", query_id, file, tag, id_bloque_logico) : log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
         break;
     }
     case DELETE:
     {
         if (mockeando)
             break;
-        char *file = list_get(data, 0);
-        char *tag = list_get(data, 1);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
         RespuestaOperacionFS response = eliminar_tag(file, tag);
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Eliminado [%s:%s]", 0, file, tag) : log_error(logger, "Error al eliminar archivo por el worker '%d': %d", worker->id, response);
+        response == OPERACION_OK ? log_info(logger, "##%d - Tag Eliminado %s:%s", query_id, file, tag) : log_error(logger, "Error al eliminar archivo por el worker '%d': %d", worker->id, response);
         break;
     }
     default:
@@ -245,6 +246,9 @@ static void handle_operaciones_worker(Worker *worker)
 
         if (cod_op_worker == -1)
         {
+            int cantidad_workers = list_size(lista_workers) - 1;
+            log_info(logger, "## Se desconecta el Worker [#%d] - Cantidad de Workers: [%d]", worker->id, cantidad_workers);
+
             pthread_mutex_lock(&mutex_workers);
             for (int i = 0; i < list_size(lista_workers); i++)
             {
@@ -258,8 +262,6 @@ static void handle_operaciones_worker(Worker *worker)
             }
             pthread_mutex_unlock(&mutex_workers);
 
-            log_error(logger, "## Se desconecta el Worker [#%d] - Cantidad de Workers: [%d]", worker->id, list_size(lista_workers));
-
             liberar_conexion(worker->socket);
             return;
         }
@@ -267,8 +269,6 @@ static void handle_operaciones_worker(Worker *worker)
         t_list *data = recibir_paquete(worker->socket);
 
         t_paquete *res_paquete = trigger_operaciones(cod_op_worker, data, worker);
-
-        usleep(config_storage.retardo_operaciones * 1000);
 
         enviar_paquete(res_paquete, worker->socket);
 

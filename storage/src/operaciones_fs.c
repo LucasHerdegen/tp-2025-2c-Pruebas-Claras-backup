@@ -4,8 +4,6 @@
 
 RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 {
-    log_info(logger, "Creando archivo: %s con etiqueta inicial: %s", file_name, initial_tag);
-
     char *ruta_file = string_from_format("%s/%s", rutas_storage.ruta_files, file_name);
 
     struct stat st = {0};
@@ -68,12 +66,10 @@ RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 
             free(path_bloque_fisico_cero);
             free(path_bloque_logico_cero);
-            log_info(logger, "File '%s:%s' creado exitosamente y asignado al Bloque Fisico 0.", file_name, initial_tag);
         }
         else
         {
             fprintf(metadata_file, "TAMAÑO=0\nESTADO=WORK_IN_PROGRESS\nBLOCKS=[]\n");
-            log_info(logger, "File '%s:%s' creado exitosamente.", file_name, initial_tag);
         }
 
         fclose(metadata_file);
@@ -98,8 +94,6 @@ RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 
 RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_size)
 {
-    log_info(logger, "Iniciando truncado de '%s:%s' a %d bytes.", file_name, tag, new_size);
-
     METADATA *metadata = cargar_metadata(file_name, tag);
     if (metadata == NULL)
     {
@@ -129,7 +123,6 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
 
     if (target_blocks > current_blocks)
     {
-        log_info(logger, "Agrandando de %d a %d bloques.", current_blocks, target_blocks);
         char *path_bloque_fisico_cero = generar_path_bloque_fisico(0);
 
         for (int i = current_blocks; i < target_blocks; i++)
@@ -142,6 +135,8 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
                 break;
             }
 
+            // todos los logical blocks apuntan al cero inicialmente
+            log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico 0.", 0, file_name, tag, i);
             list_add(metadata->bloques, (void *)0);
             sleep(config_storage.retardo_acceso_a_bloque / 1000); // Retardo por acceso a bloque
             free(path_nuevo_bloque_logico);
@@ -150,8 +145,6 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
     }
     else if (target_blocks < current_blocks)
     {
-        log_info(logger, "Achicando de %d a %d bloques.", current_blocks, target_blocks);
-
         for (int i = current_blocks - 1; i >= target_blocks; i--)
         {
             int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, i);
@@ -169,6 +162,9 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
                 }
             }
 
+            // TODO: Agregar QueryID
+            log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", 0, file_name, tag, i, id_bloque_fisico);
+
             list_remove(metadata->bloques, i);
             sleep(config_storage.retardo_acceso_a_bloque / 1000); // Retardo por acceso a bloque
             free(path_bloque_fisico);
@@ -177,9 +173,7 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
     }
 
     metadata->tamanio = new_size;
-    escribir_metadata(file_name, tag, metadata); // Actualiza el metadata.config
-
-    log_info(logger, "Truncado de '%s:%s' finalizado. Nuevo tamanio: %d bytes.", file_name, tag, new_size);
+    escribir_metadata(file_name, tag, metadata);
 
     destruir_metadata(metadata);
     return OPERACION_OK;
@@ -189,9 +183,6 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
 RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino)
 {
     usleep(config_storage.retardo_operaciones * 1000);
-
-    log_info(logger, "Iniciando TAG_FILE: '%s:%s' -> '%s:%s'",
-             file_origen, tag_origen, file_destino, tag_destino);
 
     RespuestaOperacionFS resultado = OPERACION_OK;
     struct stat st = {0};
@@ -245,7 +236,6 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
     }
 
     // recrear los hardlinks originales en el nuevo tag
-    log_info(logger, "Recreando hard links para el nuevo tag...");
     for (int i = 0; i < list_size(metadata_origen->bloques); i++)
     {
         int id_bloque_fisico = (int)(intptr_t)list_get(metadata_origen->bloques, i);
@@ -264,6 +254,7 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
             destruir_metadata(metadata_origen);
             goto liberar_rutas;
         }
+        log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", 0, file_destino, tag_destino, i, id_bloque_fisico);
 
         free(path_bloque_fisico);
         free(path_nuevo_bloque_logico);
@@ -287,8 +278,6 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
     metadata_destino->estado = WORK_IN_PROGRESS;
     escribir_metadata(file_destino, tag_destino, metadata_destino);
     destruir_metadata(metadata_destino);
-
-    log_info(logger, "TAG_FILE finalizado. Nuevo Tag '%s:%s' en WORK_IN_PROGRESS.", file_destino, tag_destino);
 
 liberar_rutas:
     free(ruta_file_origen);
@@ -318,7 +307,6 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag)
         return OPERACION_OK;
     }
 
-    log_info(logger, "Iniciando COMMIT para '%s:%s'...", file_name, tag);
     t_config *config_index = config_create(rutas_storage.ruta_blocks_hash_index);
 
     for (int i = 0; i < list_size(metadata->bloques); i++)
@@ -338,7 +326,11 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag)
             {
                 list_replace(metadata->bloques, i, (void *)(intptr_t)id_bloque_existente);
                 liberar_bloque_en_bitmap(id_bloque_fisico_actual);
-                log_info(logger, "Deduplicación: Bloque lógico %d reasignado de %d a %d.", i, id_bloque_fisico_actual, id_bloque_existente);
+
+                // TODO: Agregar QueryID
+                log_info(logger, "##%d - %s:%s Bloque Lógico %d se reasigna de %d a %d.", 0, file_name, tag, i, id_bloque_fisico_actual, id_bloque_existente);
+                log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", 0, file_name, tag, i, id_bloque_fisico_actual);
+                log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", 0, file_name, tag, i, id_bloque_existente);
             }
         }
         else
@@ -356,7 +348,6 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag)
     destruir_metadata(metadata);
     config_destroy(config_index);
 
-    log_info(logger, "COMMIT de '%s:%s' finalizado exitosamente.", file_name, tag);
     return OPERACION_OK;
 }
 
@@ -429,7 +420,6 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
             {
                 list_replace(metadata->bloques, id_bloque_logico, (void *)(intptr_t)id_nuevo_bloque_fisico);
                 escribir_metadata(file_name, tag, metadata);
-                log_info(logger, "Bloque lógico #%d ahora apunta al nuevo bloque físico #%d.", id_bloque_logico, id_nuevo_bloque_fisico);
             }
             else
             {
@@ -460,8 +450,6 @@ RespuestaLecturaFS leer_bloque(char *file_name, char *tag, int bloque_logico)
         respuesta.res_cod_op = FILE_INEXISTENTE;
         return respuesta;
     }
-
-    log_info(logger, "Metricas: bloque logico solicitado: %d, cantidad de bloques en el file: %d", bloque_logico, list_size(metadata->bloques));
 
     if (bloque_logico < 0 || bloque_logico >= list_size(metadata->bloques))
     {
@@ -526,12 +514,14 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag)
             }
         }
 
+        // TODO: Agregar QueryID
+        log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", 0, file_name, tag, i, id_bloque_fisico);
+
         free(path_bloque_fisico);
         usleep(config_storage.retardo_acceso_a_bloque * 1000);
     }
 
     eliminar_directorio_recursivamente(ruta_file_tag);
-    log_info(logger, "Tag '%s:%s' eliminado exitosamente.", file_name, tag);
     destruir_metadata(metadata);
     free(ruta_file_tag);
 
