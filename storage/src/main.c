@@ -16,16 +16,31 @@ int g_bitmap_size_bytes;
 
 int main(int argc, char *argv[])
 {
-    g_bitmap_data = NULL;
-    g_bitmap_size_bytes = 0;
-
-    t_config *config_file = config_create("storage.config");
-
-    if (!config_file)
+    logger = log_create("storage.log", "STORAGE", true, config_storage.log_level);
+    if (!logger)
     {
-        printf("No se pudo abrir el archivo storage.config");
+        printf("Ha ocurrido un error a la hora de inicializar el logger...");
         return EXIT_FAILURE;
     }
+
+    if (argc != 2)
+    {
+        log_error(logger, "Cantidad de argumentos incorrecta.");
+        return EXIT_FAILURE;
+    }
+
+    char *config_path = argv[1];
+
+    t_config *config_file = config_create(config_path);
+    if (!config_file)
+    {
+        log_error(logger, "No se pudo abrir el archivo de configuracion en la ruta: %s", config_path);
+        return EXIT_FAILURE;
+    }
+    log_info(logger, "Archivo de configuracion en uso: %s \n", config_path);
+
+    g_bitmap_data = NULL;
+    g_bitmap_size_bytes = 0;
 
     inicializar_config(
         config_get_string_value(config_file, "PUERTO_ESCUCHA"),
@@ -36,13 +51,6 @@ int main(int argc, char *argv[])
         log_level_from_string(config_get_string_value(config_file, "LOG_LEVEL")));
 
     config_destroy(config_file);
-
-    logger = log_create("storage.log", "STORAGE", true, config_storage.log_level);
-    if (!logger)
-    {
-        printf("Ha ocurrido un error a la hora de inicializar el logger...");
-        return EXIT_FAILURE;
-    }
 
     lista_workers = list_create();
 
