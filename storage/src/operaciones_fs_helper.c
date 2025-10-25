@@ -152,7 +152,7 @@ char *generar_path_bloque_logico(char *nombre_file, char *tag, int id_bloque_log
     return path_bloque;
 }
 
-void liberar_bloque_en_bitmap(int id_bloque)
+void liberar_bloque_en_bitmap(uint32_t query_id, int id_bloque)
 {
     t_bitarray *bitarray_temporal = bitarray_create_with_mode(
         g_bitmap_data,
@@ -164,7 +164,7 @@ void liberar_bloque_en_bitmap(int id_bloque)
     bitarray_destroy(bitarray_temporal);
 
     // TODO: Agregar el QUERY_ID
-    log_info(logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", 0, id_bloque);
+    log_info(logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, id_bloque);
 }
 
 bool existe_file_tag(char *file_name, char *tag)
@@ -218,7 +218,7 @@ int buscar_bloque_libre_en_bitmap()
     return -1;
 }
 
-void marcar_bloque_ocupado_en_bitmap(int id_bloque)
+void marcar_bloque_ocupado_en_bitmap(uint32_t query_id, int id_bloque)
 {
     t_bitarray *bitarray_temporal = bitarray_create_with_mode(
         g_bitmap_data,
@@ -230,7 +230,7 @@ void marcar_bloque_ocupado_en_bitmap(int id_bloque)
     bitarray_destroy(bitarray_temporal);
 
     // TODO: Agregar el QUERY_ID
-    log_info(logger, "##%d - Bloque Físico Reservado - Número de Bloque: %d", 0, id_bloque);
+    log_info(logger, "##%d - Bloque Físico Reservado - Número de Bloque: %d", query_id, id_bloque);
 }
 
 int copiar_archivo(const char *origen, const char *destino)

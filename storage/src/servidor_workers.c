@@ -132,7 +132,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *tag = list_get(data, 2);
         uint32_t tamanio = *(uint32_t *)list_get(data, 3);
 
-        RespuestaOperacionFS response = truncar_archivo(file, tag, tamanio);
+        RespuestaOperacionFS response = truncar_archivo(file, tag, tamanio, query_id);
 
         response == OPERACION_OK ? log_info(logger, "##%d - File Truncado %s:%s - Tamaño: %d", query_id, file, tag, tamanio) : log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
 
@@ -157,6 +157,8 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         t_paquete *paquete_respuesta = crear_paquete();
         paquete_respuesta->codigo_operacion = READ;
         // TODO: hace falta mandar el res_cod_op? Worker va a manejarlo en caso de no ser satisfactorio?
+        //Si, hace falta. 
+        //Si hay un error, entonces lo que se hace es mandarle el codop con el motivo del mismo. 
         agregar_a_paquete(paquete_respuesta, &response.res_cod_op, sizeof(RespuestaOperacionFS));
 
         if (response.res_cod_op == OPERACION_OK)
@@ -200,7 +202,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *file = list_get(data, 1);
         char *tag = list_get(data, 2);
 
-        RespuestaOperacionFS response = commit_tag(file, tag);
+        RespuestaOperacionFS response = commit_tag(file, tag, query_id);
 
         response == OPERACION_OK ? log_info(logger, "##%d - Commit de File:Tag %s:%s", query_id, file, tag) : log_error(logger, "Error al commitear archivo por el worker '%d': %d", worker->id, response);
 
@@ -215,7 +217,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         int id_bloque_logico = *(int *)list_get(data, 3);
         void *buffer_a_escribir = list_get(data, 4);
 
-        RespuestaOperacionFS response = escribir_bloque(file, tag, buffer_a_escribir, id_bloque_logico);
+        RespuestaOperacionFS response = escribir_bloque(file, tag, buffer_a_escribir, id_bloque_logico, query_id);
 
         response == OPERACION_OK ? log_info(logger, "##%d - Bloque Lógico Escrito %s:%s - Número de Bloque: %d", query_id, file, tag, id_bloque_logico) : log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
         break;
@@ -226,7 +228,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
             break;
         char *file = list_get(data, 1);
         char *tag = list_get(data, 2);
-        RespuestaOperacionFS response = eliminar_tag(file, tag);
+        RespuestaOperacionFS response = eliminar_tag(file, tag, query_id);
         response == OPERACION_OK ? log_info(logger, "##%d - Tag Eliminado %s:%s", query_id, file, tag) : log_error(logger, "Error al eliminar archivo por el worker '%d': %d", worker->id, response);
         break;
     }

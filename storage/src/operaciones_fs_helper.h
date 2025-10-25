@@ -15,9 +15,9 @@ char *generar_path_bloque_fisico(int id_bloque_fisico);
 
 char *generar_path_bloque_logico(char *nombre_file, char *tag, int id_bloque_logico);
 
-void liberar_bloque_en_bitmap(int id_bloque);
+void liberar_bloque_en_bitmap(uint32_t query_id, int id_bloque);
 
-void marcar_bloque_ocupado_en_bitmap(int id_bloque);
+void marcar_bloque_ocupado_en_bitmap(uint32_t query_id, int id_bloque);
 
 int buscar_bloque_libre_en_bitmap();
 
