@@ -209,8 +209,6 @@ void crear_bloques_fisicos()
 
 void cargar_filesystem_preexistente()
 {
-    log_info(logger, "Cargando el File System preexistente...");
-
     char *path_superblock = string_from_format("%s/superblock.config", config_storage.punto_montaje);
     config_superblock = config_create(path_superblock);
     free(path_superblock);
@@ -285,7 +283,6 @@ void hashear_bloques()
 
 void abrir_bitmap_existente()
 {
-    log_info(logger, "Abriendo bitmap existente...");
     FILE *bitmap_file = fopen(rutas_storage.ruta_bitmap, "r+");
     if (!bitmap_file)
     {
@@ -311,7 +308,6 @@ void abrir_bitmap_existente()
         exit(EXIT_FAILURE);
     }
     t_bitarray *bitarray = bitarray_create_with_mode(bitmap_data, bitmap_size_bytes, LSB_FIRST);
-    log_info(logger, "Bitmap existente mapeado correctamente.");
 
     // desmapearlo y cerrarlo aca?
     bitarray_destroy(bitarray);

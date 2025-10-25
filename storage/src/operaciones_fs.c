@@ -4,6 +4,7 @@
 
 RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 {
+    usleep(config_storage.retardo_operaciones * 1000);
     char *ruta_file = string_from_format("%s/%s", rutas_storage.ruta_files, file_name);
 
     struct stat st = {0};
@@ -94,6 +95,7 @@ RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 
 RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_size)
 {
+    usleep(config_storage.retardo_operaciones * 1000);
     METADATA *metadata = cargar_metadata(file_name, tag);
     if (metadata == NULL)
     {
@@ -127,6 +129,7 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
 
         for (int i = current_blocks; i < target_blocks; i++)
         {
+            usleep(config_storage.retardo_acceso_a_bloque * 1000);
             char *path_nuevo_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
 
             if (link(path_bloque_fisico_cero, path_nuevo_bloque_logico) != 0)
@@ -138,7 +141,6 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
             // todos los logical blocks apuntan al cero inicialmente
             log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico 0.", 0, file_name, tag, i);
             list_add(metadata->bloques, (void *)0);
-            sleep(config_storage.retardo_acceso_a_bloque / 1000); // Retardo por acceso a bloque
             free(path_nuevo_bloque_logico);
         }
         free(path_bloque_fisico_cero);
@@ -147,6 +149,8 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
     {
         for (int i = current_blocks - 1; i >= target_blocks; i--)
         {
+            usleep(config_storage.retardo_acceso_a_bloque * 1000);
+
             int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, i);
             char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
             char *path_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
@@ -166,7 +170,6 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
             log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", 0, file_name, tag, i, id_bloque_fisico);
 
             list_remove(metadata->bloques, i);
-            sleep(config_storage.retardo_acceso_a_bloque / 1000); // Retardo por acceso a bloque
             free(path_bloque_fisico);
             free(path_bloque_logico);
         }
@@ -179,7 +182,6 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
     return OPERACION_OK;
 }
 
-// TODO: revisar esta función.
 RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino)
 {
     usleep(config_storage.retardo_operaciones * 1000);
@@ -238,12 +240,12 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
     // recrear los hardlinks originales en el nuevo tag
     for (int i = 0; i < list_size(metadata_origen->bloques); i++)
     {
+        usleep(config_storage.retardo_acceso_a_bloque * 1000);
+
         int id_bloque_fisico = (int)(intptr_t)list_get(metadata_origen->bloques, i);
 
         char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
         char *path_nuevo_bloque_logico = generar_path_bloque_logico(file_destino, tag_destino, i);
-
-        usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
         if (link(path_bloque_fisico, path_nuevo_bloque_logico) != 0)
         {
@@ -293,6 +295,7 @@ liberar_rutas:
 
 RespuestaOperacionFS commit_tag(char *file_name, char *tag)
 {
+    usleep(config_storage.retardo_operaciones * 1000);
     METADATA *metadata = cargar_metadata(file_name, tag);
 
     if (metadata == NULL)
@@ -311,6 +314,8 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag)
 
     for (int i = 0; i < list_size(metadata->bloques); i++)
     {
+        usleep(config_storage.retardo_acceso_a_bloque * 1000);
+
         int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, i);
 
         void *contenido = leer_contenido_bloque_fisico(id_bloque_fisico_actual);
@@ -380,6 +385,8 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
         return LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
     }
 
+    usleep(config_storage.retardo_acceso_a_bloque * 1000);
+
     int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, id_bloque_logico);
     char *path_bloque_fisico_actual = generar_path_bloque_fisico(id_bloque_fisico_actual);
 
@@ -391,7 +398,6 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
         destruir_metadata(metadata);
         return ERROR_DESCONOCIDO;
     }
-    usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
     RespuestaOperacionFS resultado = OPERACION_OK;
 
@@ -438,6 +444,7 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
 
 RespuestaLecturaFS leer_bloque(char *file_name, char *tag, int bloque_logico)
 {
+    usleep(config_storage.retardo_operaciones * 1000);
     RespuestaLecturaFS respuesta;
     respuesta.res_cod_op = ERROR_DESCONOCIDO;
     respuesta.contenido = NULL;
@@ -458,6 +465,8 @@ RespuestaLecturaFS leer_bloque(char *file_name, char *tag, int bloque_logico)
         log_error(logger, "Lectura fallida: Bloque lógico #%d fuera de límites para '%s:%s'.", bloque_logico, file_name, tag);
         return respuesta;
     }
+
+    usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
     int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, bloque_logico);
 
@@ -502,6 +511,8 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag)
 
     for (int i = 0; i < list_size(metadata->bloques); i++)
     {
+        usleep(config_storage.retardo_acceso_a_bloque * 1000);
+
         int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, i);
         char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
 
@@ -518,7 +529,6 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag)
         log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", 0, file_name, tag, i, id_bloque_fisico);
 
         free(path_bloque_fisico);
-        usleep(config_storage.retardo_acceso_a_bloque * 1000);
     }
 
     eliminar_directorio_recursivamente(ruta_file_tag);
