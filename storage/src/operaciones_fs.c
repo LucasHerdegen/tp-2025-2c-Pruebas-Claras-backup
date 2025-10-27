@@ -432,6 +432,7 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
                 liberar_bloque_en_bitmap(query_id, id_nuevo_bloque_fisico);
                 resultado = ERROR_DESCONOCIDO;
             }
+            
             free(path_nuevo_bloque_fisico);
         }
     }
