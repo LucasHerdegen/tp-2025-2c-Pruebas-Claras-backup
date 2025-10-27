@@ -7,22 +7,28 @@ char* fetchear_proxima_instruccion(char* path, uint32_t pc)
 
     if (!archivo_query)
     {
-        log_error(logger, "No se encontro el archivo de query");
+        log_error(logger, "No se encontró el archivo de query: %s", path);
         exit(EXIT_FAILURE);
     }
 
     char* buffer = NULL;
     size_t bf_size = 0;
-    size_t length = 0;
+    ssize_t length = 0;
 
-    for (int i = 0; i <= pc; ++i)
-        length = getline(&buffer, &bf_size, archivo_query);
-
-    if (buffer[length] == '\n')
+    for (uint32_t i = 0; i <= pc; ++i)
     {
-        length = length - 1;
-        buffer[length] = 0;
+        length = getline(&buffer, &bf_size, archivo_query);
+        if (length == -1)
+        {
+            log_error(logger, "Error al leer línea %u del archivo %s", pc, path);
+            fclose(archivo_query);
+            exit(EXIT_FAILURE);
+        }
     }
+
+    // Eliminar posibles saltos de línea (\n o \r\n)
+    while (length > 0 && (buffer[length - 1] == '\n' || buffer[length - 1] == '\r'))
+        buffer[--length] = '\0';
 
     fclose(archivo_query);
 
@@ -30,6 +36,7 @@ char* fetchear_proxima_instruccion(char* path, uint32_t pc)
 
     return buffer;
 }
+
 
 Instruccion decode(char* linea)
 {
@@ -113,16 +120,18 @@ Instruccion decode(char* linea)
     return inst;
 }
 
-void execute(Instruccion inst)
+void execute(Instruccion inst, uint32_t qid)
 {
     t_paquete* paquete = NULL;
+    t_list* storage_response = NULL;
     int res;
     int err;
+    int cod;
+    bool operation_result;
 
     switch (inst.tipo_instruccion)
     {
         case CREATE_FILE:
-            log_info(logger, "Create");
             paquete = crear_paquete();
             paquete->codigo_operacion = CREATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -138,6 +147,25 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE);
             }
 
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != CREATE_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo crear %s:%s.", inst.archivo, inst.tag);
+                return;
+            }
+
             err = crear_filetag(inst.archivo, inst.tag);
 
             if (err != SUCCESS)
@@ -147,12 +175,13 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE);
             }
 
-            log_info(logger, "FileTag creado: %s:%s", inst.archivo, inst.tag);
+            log_info(logger,
+                "FileTag creado: %s:%s. Cantidad de File:Tags: %d",
+                inst.archivo, inst.tag, list_size(file_tags));
 
             break;
 
         case TRUNCATE_FILE:
-            log_info(logger, "Truncate");
             paquete = crear_paquete();
             paquete->codigo_operacion = TRUNCATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -176,7 +205,26 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE);
             }
 
-            err = truncate_file(inst.archivo, inst.tag, inst.tamanio);
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != TRUNCATE_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo truncar %s:%s. %u", inst.archivo, inst.tag, inst.tamanio);
+                return;
+            }
+
+            err = truncate_file(inst.archivo, inst.tag, inst.tamanio, qid);
 
             if (err != SUCCESS)
             {
@@ -187,10 +235,9 @@ void execute(Instruccion inst)
 
             break;
 
-        case WRITE_FILE:
-            log_info(logger, "Write");
-            
-            err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido));
+        case WRITE_FILE:         
+            err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido), qid);
+            usleep(config_worker.retardo_memoria * 1000);
             
             if (err != SUCCESS)
             {
@@ -199,13 +246,18 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE); 
             }
 
+            log_info(logger,
+                "## Query %u: Acción: ESCRIBIR - Dirección Física: %u - Valor: %s",
+                qid, inst.dir_base, inst.contenido);
+
             break;
 
         case READ_FILE:
-            log_info(logger, "Read");
-            void* buffer = malloc(inst.tamanio);
+            char* buffer = malloc(inst.tamanio);
 
-            err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio);
+            err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio, qid);
+            usleep(config_worker.retardo_memoria * 1000);
+
             if (err != SUCCESS)
             {
                 free(buffer);
@@ -216,6 +268,8 @@ void execute(Instruccion inst)
 
             paquete = crear_paquete();
             paquete->codigo_operacion = LECTURA_QUERY; 
+            agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo));
+            agregar_a_paquete(paquete, inst.tag, strlen(inst.tag));
             agregar_a_paquete(paquete, buffer, inst.tamanio);
 
             res = enviar_paquete(paquete, socket_master_escucha); 
@@ -226,12 +280,16 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE); 
             }
 
-            free(buffer); 
+            log_info(logger,
+                "## Query %u: Acción: LEER - Dirección Física: %u - Valor: %s",
+                qid, inst.dir_base, buffer);
+
+            free(buffer);
+
             break;
 
         case TAG_FILE:
-            log_info(logger, "Tag");
-
+        
             paquete = crear_paquete();
             paquete->codigo_operacion = TAG;
 
@@ -253,12 +311,39 @@ void execute(Instruccion inst)
                     inst.archivo_destino, inst.tag_destino);
                 exit(EXIT_FAILURE);
             }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != TAG_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo taggear %s:%s.", inst.archivo, inst.tag);
+                return;
+            }
+
             break;
 
-
         case COMMIT_FILE:
-            log_info(logger, "Commit");
+            // flush implícito...
+            err = flush_file(inst.archivo, inst.tag);
 
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Error en el flush implícito para COMMIT de %s:%s",
+                    inst.archivo, inst.tag);
+                exit(EXIT_FAILURE);
+            }
+            
             paquete = crear_paquete();
             paquete->codigo_operacion = COMMIT;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -274,11 +359,28 @@ void execute(Instruccion inst)
                 exit(EXIT_FAILURE);
             }
 
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != COMMIT_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo commitear %s:%s.", inst.archivo, inst.tag);
+                return;
+            }
+
             break;
 
         case FLUSH_FILE:
-            log_info(logger, "Flush");
-
             err = flush_file(inst.archivo, inst.tag);
 
             if (err != SUCCESS)
@@ -291,8 +393,6 @@ void execute(Instruccion inst)
             break;
 
         case DELETE_FILE:
-            log_info(logger, "Delete");
-
             paquete = crear_paquete();
             paquete->codigo_operacion = DELETE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -307,10 +407,37 @@ void execute(Instruccion inst)
                 log_error(logger, "DELETE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
             }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != DELETE_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo eliminar %s:%s.", inst.archivo, inst.tag);
+                return;
+            }
+            
+            err = delete_filetag(inst.archivo, inst.tag, qid);
+
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Error a la hora de eliminar %s:%s", inst.archivo, inst.tag);
+                exit(EXIT_FAILURE);
+            }
+
             break;
 
         case END_FILE:
-            log_info(logger, "End");
             hay_que_ejecutar = false;
             break;
 
@@ -391,5 +518,4 @@ void destruir_instruccion(Instruccion *inst)
     if (inst->archivo_destino) free(inst->archivo_destino);
     if (inst->tag_destino) free(inst->tag_destino);
     if (inst->contenido) free(inst->contenido);
-
 }

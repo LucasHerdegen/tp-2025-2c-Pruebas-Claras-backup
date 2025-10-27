@@ -3,6 +3,7 @@
 
 #include "globales.h"
 #include "master.h"
+#include "memory.h"
 
 void iniciar_worker(char* config_file);
 

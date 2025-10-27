@@ -5,6 +5,6 @@
 #include "planificador.h"
 #include "servidor.h"
 
-void iniciar_master();
+void iniciar_master(char* config_file);
 
 #endif 

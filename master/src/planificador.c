@@ -341,11 +341,15 @@ void* gestionar_ejecucion(void* arg)
                 break;
             }
 
-            char* lectura = strdup((char*)list_get(worker_data, 0));
+            char* file = strdup((char*)list_get(worker_data, 0));
+            char* tag = strdup((char*)list_get(worker_data, 1));
+            char* lectura = strdup((char*)list_get(worker_data, 2));
             list_destroy_and_destroy_elements(worker_data, free);
 
             paquete = crear_paquete();
             paquete->codigo_operacion = LECTURA_ARCHIVO;
+            agregar_a_paquete(paquete, file, strlen(file) + 1);
+            agregar_a_paquete(paquete, tag, strlen(tag) + 1);
             agregar_a_paquete(paquete, lectura, strlen(lectura) + 1);
 
             res = enviar_paquete(paquete, query->socket_escucha);

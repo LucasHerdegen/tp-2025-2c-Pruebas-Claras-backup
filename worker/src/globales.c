@@ -37,7 +37,8 @@ char** parsear_cadena(const char* cadena, const char* delimitador, int* cantidad
     int capacidad = 10;
     char** resultado = malloc(capacidad * sizeof(char*));
 
-    if (!resultado) {
+    if (!resultado)
+    {
         free(copia);
         return NULL;
     }

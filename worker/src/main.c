@@ -1,6 +1,6 @@
 #include "main.h"
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
     if (argc != 3)
     {
@@ -8,26 +8,22 @@ int main(int argc, char *argv[])
         exit(EXIT_FAILURE);
     }
 
-    fprintf(stderr, "Hola xd %d", 44);
+    iniciar_worker(argv[1]);
 
-    char* config_file = strdup(argv[1]);
-    uint32_t id = (uint32_t)atoi(argv[2]);
-
-    iniciar_worker(config_file);
-
-    iniciar_conexiones(id);
+    iniciar_conexiones((uint32_t)atoi(argv[2]));
 
     iniciar_interrupt();
 
+    iniciar_memoria_interna();
+
     manejar_master();
 
-    while (true)
-        sleep(10);
+    destruir_memoria_interna();
 
-    return 0;
+    return EXIT_SUCCESS;
 }
 
-void iniciar_worker(char *config_file)
+void iniciar_worker(char* config_file)
 {
     config = config_create(config_file);
 
@@ -70,9 +66,9 @@ void iniciar_worker(char *config_file)
 
 void iniciar_conexiones(uint32_t id)
 {
-    t_paquete *paquete;
+    t_paquete* paquete;
     int res;
-/*
+
     socket_storage = crear_conexion(config_worker.ip_storage, config_worker.puerto_storage);
 
     paquete = crear_paquete();
@@ -86,14 +82,13 @@ void iniciar_conexiones(uint32_t id)
 
     if (cod_op != TAM_BLOQUE)
     {
-        log_error(logger, "No se recibio el tamanio de bloque... Terminando.");
+        log_error(logger, "No se recibio el tamaño de bloque... Terminando.");
         exit(EXIT_FAILURE);
     }
 
-    t_list *storage_info = recibir_paquete(socket_storage);
+    t_list* storage_info = recibir_paquete(socket_storage);
 
     tam_pagina = *(uint32_t *)list_get(storage_info, 0);
-    log_info(logger, "Tamaño de bloque recibido: %d bytes", tam_pagina);
 
     list_destroy_and_destroy_elements(storage_info, free);
 
@@ -103,8 +98,9 @@ void iniciar_conexiones(uint32_t id)
         exit(EXIT_FAILURE);
     }
 
-    log_info(logger, "## Conexion con Storage establecida correctamente!");
-*/
+    log_info(logger, "## Conexion con Storage establecida correctamente! Tamaño de página: %u bytes",
+        tam_pagina);
+
     socket_master_escucha = crear_conexion(config_worker.ip_master, config_worker.puerto_master);
 
     paquete = crear_paquete();
