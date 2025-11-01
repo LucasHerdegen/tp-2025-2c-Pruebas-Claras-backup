@@ -138,8 +138,8 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
                 break;
             }
 
-            // todos los logical blocks apuntan al cero inicialmente
-            log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico 0.", 0, file_name, tag, i);
+            // * todos los logical blocks apuntan al cero inicialmente
+            log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico 0.", query_id, file_name, tag, i);
             list_add(metadata->bloques, (void *)0);
             free(path_nuevo_bloque_logico);
         }
@@ -166,7 +166,6 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
                 }
             }
 
-            // TODO: Agregar QueryID
             log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_name, tag, i, id_bloque_fisico);
 
             list_remove(metadata->bloques, i);
@@ -256,6 +255,7 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
             destruir_metadata(metadata_origen);
             goto liberar_rutas;
         }
+        // TODO: Agregar queryId
         log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", 0, file_destino, tag_destino, i, id_bloque_fisico);
 
         free(path_bloque_fisico);
@@ -319,7 +319,7 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag, uint32_t query_id)
         int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, i);
 
         void *contenido = leer_contenido_bloque_fisico(id_bloque_fisico_actual);
-        sleep(config_storage.retardo_acceso_a_bloque / 1000);
+        usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
         char *hash = crypto_md5(contenido, super_block.block_size);
         free(contenido);
@@ -332,7 +332,6 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag, uint32_t query_id)
                 list_replace(metadata->bloques, i, (void *)(intptr_t)id_bloque_existente);
                 liberar_bloque_en_bitmap(query_id, id_bloque_fisico_actual);
 
-                // TODO: Agregar QueryID
                 log_info(logger, "##%d - %s:%s Bloque Lógico %d se reasigna de %d a %d.", query_id, file_name, tag, i, id_bloque_fisico_actual, id_bloque_existente);
                 log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_name, tag, i, id_bloque_fisico_actual);
                 log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_name, tag, i, id_bloque_existente);
@@ -432,7 +431,7 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
                 liberar_bloque_en_bitmap(query_id, id_nuevo_bloque_fisico);
                 resultado = ERROR_DESCONOCIDO;
             }
-            
+
             free(path_nuevo_bloque_fisico);
         }
     }
@@ -526,7 +525,6 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag, uint32_t query_id)
             }
         }
 
-        // TODO: Agregar QueryID
         log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_name, tag, i, id_bloque_fisico);
 
         free(path_bloque_fisico);

@@ -355,8 +355,7 @@ void hashear_bloque_initial_file()
     }
 
     int id_bloque_fisico = 0;
-    void *contenido_bloque = malloc(super_block.block_size);
-    memset(contenido_bloque, '0', super_block.block_size);
+    void *contenido_bloque = calloc(1, super_block.block_size);
 
     char *hash_bloque_fisico = crypto_md5(contenido_bloque, super_block.block_size);
     char *nombre_bloque = generar_nombre_bloque(id_bloque_fisico);
