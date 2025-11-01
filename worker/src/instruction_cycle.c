@@ -122,17 +122,18 @@ Instruccion decode(char* linea)
 
 void execute(Instruccion inst, uint32_t qid)
 {
-    t_paquete* paquete = NULL;
+    t_paquete* paquete = crear_paquete();
     t_list* storage_response = NULL;
     int res;
     int err;
     int cod;
     bool operation_result;
+    
+    agregar_a_paquete(paquete, &qid, sizeof(uint32_t));
 
     switch (inst.tipo_instruccion)
     {
         case CREATE_FILE:
-            paquete = crear_paquete();
             paquete->codigo_operacion = CREATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
@@ -438,11 +439,15 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case END_FILE:
+            eliminar_paquete(paquete);
             hay_que_ejecutar = false;
+
             break;
 
         default:
+            eliminar_paquete(paquete);
             log_info(logger, "Default");
+
             break; 
     }
 }
