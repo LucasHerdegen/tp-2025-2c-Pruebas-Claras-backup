@@ -163,7 +163,6 @@ void liberar_bloque_en_bitmap(uint32_t query_id, int id_bloque)
 
     bitarray_destroy(bitarray_temporal);
 
-    // TODO: Agregar el QUERY_ID
     log_info(logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, id_bloque);
 }
 
@@ -229,7 +228,6 @@ void marcar_bloque_ocupado_en_bitmap(uint32_t query_id, int id_bloque)
 
     bitarray_destroy(bitarray_temporal);
 
-    // TODO: Agregar el QUERY_ID
     log_info(logger, "##%d - Bloque Físico Reservado - Número de Bloque: %d", query_id, id_bloque);
 }
 

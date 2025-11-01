@@ -220,7 +220,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *file_destino = list_get(data, 3);
         char *tag_destino = list_get(data, 4);
 
-        RespuestaOperacionFS response = tag_file(file_origen, tag_origen, file_destino, tag_destino);
+        RespuestaOperacionFS response = tag_file(file_origen, tag_origen, file_destino, tag_destino, query_id);
         bool op_response_status = false;
 
         res_paquete->codigo_operacion = TAG_RESPONSE;

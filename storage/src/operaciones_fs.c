@@ -182,7 +182,7 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
     return OPERACION_OK;
 }
 
-RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino)
+RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino, uint32_t query_id)
 {
     usleep(config_storage.retardo_operaciones * 1000);
 
@@ -256,8 +256,8 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
             destruir_metadata(metadata_origen);
             goto liberar_rutas;
         }
-        // TODO: Agregar queryId
-        log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", 0, file_destino, tag_destino, i, id_bloque_fisico);
+
+        log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_destino, tag_destino, i, id_bloque_fisico);
 
         free(path_bloque_fisico);
         free(path_nuevo_bloque_logico);
