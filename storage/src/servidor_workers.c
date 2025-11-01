@@ -1,6 +1,7 @@
 #include "servidor_workers.h"
 
 static void enviar_tam_bloque(int worker_socket);
+static char *respuesta_op_to_string(RespuestaOperacionFS cod_op);
 static void *handle_conexion_worker(void *arg);
 static void *servidor_workers(void *args);
 static Worker *buscar_o_crear_worker(int id, int socket);
@@ -13,6 +14,35 @@ static void enviar_tam_bloque(int worker_socket)
     agregar_a_paquete(paquete, &super_block.block_size, sizeof(uint32_t));
     enviar_paquete(paquete, worker_socket);
     eliminar_paquete(paquete);
+}
+
+static char *respuesta_op_to_string(RespuestaOperacionFS cod_op)
+{
+    switch (cod_op)
+    {
+    case FILE_TAG_INEXISTENTE:
+        return "File:Tag Inexistente";
+        break;
+    case FILE_TAG_PREEXISTENTE:
+        return "File:Tag Preexistente";
+        break;
+    case ESPACIO_INSUFICIENTE:
+        return "Espacio insuficiente";
+        break;
+    case ESCRITURA_NO_PERMITIDA:
+        return "Escritura no permitida en el File:Tag especificado";
+        break;
+    case LECTURA_O_ESCRITURA_FUERA_DE_LIMITE:
+        return "Lectura o escritura fuera de los límites del File:Tag";
+        break;
+    case ERROR_DESCONOCIDO:
+        return "Operación desconocida o fallo inesperado";
+        break;
+    default:
+        log_error(logger, "Error: Código de operación no reconocido");
+        return "Código de operación no reconocido.";
+        break;
+    }
 }
 
 static void *handle_conexion_worker(void *arg)
@@ -123,7 +153,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         }
         else
         {
-            log_error(logger, "Error al crear archivo por el worker '%d': %d", worker->id, response);
+            log_error(logger, "##%d - Error en CREATE: [%s]: Argumentos utilizados: File: %s | Tag: %s", query_id, respuesta_op_to_string(response), file, tag);
         }
 
         agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
@@ -147,7 +177,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         }
         else
         {
-            log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
+            log_error(logger, "##%d - Error en TRUNCATE: [%s]: Argumentos utilizados: File: %s | Tag: %s | Tamaño: %d", query_id, respuesta_op_to_string(response), file, tag, tamanio);
         }
 
         agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
@@ -178,7 +208,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         else
         {
             agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
-            log_error(logger, "Error al leer bloque por el worker '%d': %d", worker->id, response.res_cod_op);
+            log_error(logger, "##%d - Error en FETCH PAGE: [%s]: Argumentos utilizados: File: %s | Tag: %s | Número de Bloque Logico: %d", query_id, respuesta_op_to_string(response.res_cod_op), nombre_archivo, tag, numero_bloque_logico);
         }
 
         break;
@@ -202,7 +232,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         }
         else
         {
-            log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker->id, response);
+            log_error(logger, "##%d - Error en TAG: [%s]: Argumentos utilizados: FileOrigen: %s | TagOrigen: %s | FileDestino: %s | TagDestino: %s", query_id, respuesta_op_to_string(response), file_origen, tag_origen, file_destino, tag_destino);
         }
 
         agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
@@ -225,7 +255,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         }
         else
         {
-            log_error(logger, "Error al commitear archivo por el worker '%d': %d", worker->id, response);
+            log_error(logger, "##%d - Error en COMMIT: [%s]: Argumentos utilizados: File: %s | Tag: %s", query_id, respuesta_op_to_string(response), file, tag);
         }
 
         agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
@@ -250,7 +280,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         }
         else
         {
-            log_error(logger, "Error al escribir bloque por el worker '%d': %d", worker->id, response);
+            log_error(logger, "##%d - Error en SWAP PAGE: [%s]: Argumentos utilizados: File: %s | Tag: %s | Número de Bloque Logico: %d | Data: %s", query_id, respuesta_op_to_string(response), file, tag, id_bloque_logico, (char *)buffer_a_escribir);
         }
 
         agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
@@ -273,7 +303,7 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         }
         else
         {
-            log_error(logger, "Error al eliminar archivo por el worker '%d': %d", worker->id, response);
+            log_error(logger, "##%d - Error en DELETE: [%s]: Argumentos utilizados: File: %s | Tag: %s", query_id, respuesta_op_to_string(response), file, tag);
         }
 
         agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
