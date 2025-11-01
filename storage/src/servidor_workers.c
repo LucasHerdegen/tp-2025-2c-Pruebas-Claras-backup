@@ -142,7 +142,10 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *file = list_get(data, 1);
         char *tag = list_get(data, 2);
 
+        pthread_mutex_lock(&mutex_filesystem_ops);
         RespuestaOperacionFS response = crear_file(file, tag);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         bool op_response_status = false;
         res_paquete->codigo_operacion = CREATE_RESPONSE;
 
@@ -166,7 +169,10 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *tag = list_get(data, 2);
         uint32_t tamanio = *(uint32_t *)list_get(data, 3);
 
+        pthread_mutex_lock(&mutex_filesystem_ops);
         RespuestaOperacionFS response = truncar_archivo(file, tag, tamanio, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         bool op_response_status = false;
         res_paquete->codigo_operacion = TRUNCATE_RESPONSE;
 
@@ -190,7 +196,9 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *tag = list_get(data, 2);
         int numero_bloque_logico = *(int *)list_get(data, 3);
 
+        pthread_mutex_lock(&mutex_filesystem_ops);
         RespuestaLecturaFS response = leer_bloque(nombre_archivo, tag, numero_bloque_logico);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
 
         bool op_response_status = false;
         res_paquete->codigo_operacion = FETCH_PAGE_RESPONSE;
@@ -220,7 +228,10 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *file_destino = list_get(data, 3);
         char *tag_destino = list_get(data, 4);
 
+        pthread_mutex_lock(&mutex_filesystem_ops);
         RespuestaOperacionFS response = tag_file(file_origen, tag_origen, file_destino, tag_destino, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         bool op_response_status = false;
 
         res_paquete->codigo_operacion = TAG_RESPONSE;
@@ -244,7 +255,10 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *file = list_get(data, 1);
         char *tag = list_get(data, 2);
 
+        pthread_mutex_lock(&mutex_filesystem_ops);
         RespuestaOperacionFS response = commit_tag(file, tag, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         bool op_response_status = false;
         res_paquete->codigo_operacion = COMMIT_RESPONSE;
 
@@ -269,7 +283,10 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         int id_bloque_logico = *(int *)list_get(data, 3);
         void *buffer_a_escribir = list_get(data, 4);
 
+        pthread_mutex_lock(&mutex_filesystem_ops);
         RespuestaOperacionFS response = escribir_bloque(file, tag, buffer_a_escribir, id_bloque_logico, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         bool op_response_status = false;
         res_paquete->codigo_operacion = SWAP_PAGE_RESPONSE;
 
@@ -292,7 +309,10 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
         char *file = list_get(data, 1);
         char *tag = list_get(data, 2);
 
+        pthread_mutex_lock(&mutex_filesystem_ops);
         RespuestaOperacionFS response = eliminar_tag(file, tag, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
+
         bool op_response_status = false;
         res_paquete->codigo_operacion = DELETE_RESPONSE;
 

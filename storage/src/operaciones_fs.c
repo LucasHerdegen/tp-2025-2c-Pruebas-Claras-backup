@@ -1,6 +1,6 @@
 #include "operaciones_fs.h"
 
-// TODO: Ver como gestionar los locks
+// * AVISO: La concurrencia se maneja en el servidor_workers.c mediante mutex alrededor de cada llamada a estas funciones.
 
 RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 {
