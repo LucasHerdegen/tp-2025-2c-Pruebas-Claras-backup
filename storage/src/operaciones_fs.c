@@ -1,6 +1,6 @@
 #include "operaciones_fs.h"
 
-// TODO: Ver como gestionar los locks
+// * AVISO: La concurrencia se maneja en el servidor_workers.c mediante mutex alrededor de cada llamada a estas funciones.
 
 RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 {
@@ -10,14 +10,12 @@ RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
     struct stat st = {0};
     if (stat(ruta_file, &st) == 0)
     {
-        log_error(logger, "Error al crear: El File '%s' ya existe.", file_name);
         free(ruta_file);
-        return FILE_YA_EXISTE;
+        return FILE_TAG_PREEXISTENTE;
     }
 
     if (mkdir(ruta_file, 0777) != 0)
     {
-        log_error(logger, "No se pudo crear el directorio del File '%s'. Error: %s", file_name, strerror(errno));
         free(ruta_file);
         return ERROR_DESCONOCIDO;
     }
@@ -29,7 +27,6 @@ RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
     if (mkdir(ruta_tag, 0777) != 0)
     {
         log_error(logger, "No se pudo crear el directorio del Tag '%s:%s'. Error: %s", file_name, initial_tag, strerror(errno));
-
         free(ruta_file);
         free(ruta_tag);
         free(ruta_logical_blocks);
@@ -99,14 +96,12 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
     METADATA *metadata = cargar_metadata(file_name, tag);
     if (metadata == NULL)
     {
-        log_error(logger, "Truncado fallido: No se pudo encontrar el File:Tag '%s:%s'.", file_name, tag);
-        return FILE_INEXISTENTE;
+        return FILE_TAG_INEXISTENTE;
     }
 
     // validacion: no se puede truncar un archivo confirmado
     if (metadata->estado == COMMITED)
     {
-        log_error(logger, "Truncado fallido: El Tag '%s:%s' está en estado COMMITED.", file_name, tag);
         destruir_metadata(metadata);
         return ESCRITURA_NO_PERMITIDA;
     }
@@ -114,9 +109,15 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
     // validacion: El nuevo tamaño debe ser multiplo del tamanio de bloque
     if (new_size % super_block.block_size != 0)
     {
-        log_error(logger, "Truncado fallido: El tamaño %d no es multiplo de %d.", new_size, super_block.block_size);
         destruir_metadata(metadata);
         return LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+    }
+
+    // validacion: El size nuevo no puede ser mayor que el filesystem entero
+    if (new_size > super_block.fs_size)
+    {
+        destruir_metadata(metadata);
+        return ESPACIO_INSUFICIENTE;
     }
 
     int current_size = metadata->tamanio;
@@ -138,7 +139,7 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
                 break;
             }
 
-            // * todos los logical blocks apuntan al cero inicialmente
+            // * todos los logical blocks apuntan al fisico cero inicialmente
             log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico 0.", query_id, file_name, tag, i);
             list_add(metadata->bloques, (void *)0);
             free(path_nuevo_bloque_logico);
@@ -181,7 +182,7 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
     return OPERACION_OK;
 }
 
-RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino)
+RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino, uint32_t query_id)
 {
     usleep(config_storage.retardo_operaciones * 1000);
 
@@ -198,14 +199,14 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
 
     if (stat(ruta_tag_origen, &st) != 0 || !S_ISDIR(st.st_mode))
     {
-        resultado = TAG_INEXISTENTE;
+        resultado = FILE_TAG_INEXISTENTE;
         goto liberar_rutas;
     }
 
     // verificar si el destino ya existe
     if (stat(ruta_tag_destino, &st) == 0)
     {
-        resultado = FILE_YA_EXISTE;
+        resultado = FILE_TAG_PREEXISTENTE;
         goto liberar_rutas;
     }
 
@@ -255,8 +256,8 @@ RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_de
             destruir_metadata(metadata_origen);
             goto liberar_rutas;
         }
-        // TODO: Agregar queryId
-        log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", 0, file_destino, tag_destino, i, id_bloque_fisico);
+
+        log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_destino, tag_destino, i, id_bloque_fisico);
 
         free(path_bloque_fisico);
         free(path_nuevo_bloque_logico);
@@ -300,12 +301,11 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag, uint32_t query_id)
 
     if (metadata == NULL)
     {
-        return FILE_INEXISTENTE;
+        return FILE_TAG_INEXISTENTE;
     }
 
     if (metadata->estado == COMMITED)
     {
-        log_info(logger, "El Tag '%s:%s' ya está commiteado. No se realiza ninguna acción.", file_name, tag);
         destruir_metadata(metadata);
         return OPERACION_OK;
     }
@@ -364,7 +364,7 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
 
     bool existe = existe_file_tag(file_name, tag);
     if (!existe)
-        return TAG_INEXISTENTE;
+        return FILE_TAG_INEXISTENTE;
 
     METADATA *metadata = cargar_metadata(file_name, tag);
 
@@ -379,7 +379,6 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
 
     if (id_bloque_logico < 0 || id_bloque_logico >= list_size(metadata->bloques))
     {
-        log_error(logger, "Escritura fallida: Bloque lógico #%d fuera de límites para '%s:%s'.", id_bloque_logico, file_name, tag);
         destruir_metadata(metadata);
         return LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
     }
@@ -454,7 +453,7 @@ RespuestaLecturaFS leer_bloque(char *file_name, char *tag, int bloque_logico)
 
     if (metadata == NULL)
     {
-        respuesta.res_cod_op = FILE_INEXISTENTE;
+        respuesta.res_cod_op = FILE_TAG_INEXISTENTE;
         return respuesta;
     }
 
@@ -462,7 +461,6 @@ RespuestaLecturaFS leer_bloque(char *file_name, char *tag, int bloque_logico)
     {
         destruir_metadata(metadata);
         respuesta.res_cod_op = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
-        log_error(logger, "Lectura fallida: Bloque lógico #%d fuera de límites para '%s:%s'.", bloque_logico, file_name, tag);
         return respuesta;
     }
 
@@ -488,7 +486,7 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag, uint32_t query_id)
     if (stat(ruta_file_tag, &st) != 0)
     {
         free(ruta_file_tag);
-        return TAG_INEXISTENTE;
+        return FILE_TAG_INEXISTENTE;
     }
     char *ruta_prohibida = string_from_format("%s/%s/%s", rutas_storage.ruta_files, "initial_file", "BASE");
 
