@@ -183,7 +183,6 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case TRUNCATE_FILE:
-            paquete = crear_paquete();
             paquete->codigo_operacion = TRUNCATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
@@ -267,7 +266,6 @@ void execute(Instruccion inst, uint32_t qid)
                 exit(EXIT_FAILURE); 
             }
 
-            paquete = crear_paquete();
             paquete->codigo_operacion = LECTURA_QUERY; 
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo));
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag));
@@ -291,7 +289,6 @@ void execute(Instruccion inst, uint32_t qid)
 
         case TAG_FILE:
         
-            paquete = crear_paquete();
             paquete->codigo_operacion = TAG;
 
             // origen
@@ -345,7 +342,6 @@ void execute(Instruccion inst, uint32_t qid)
                 exit(EXIT_FAILURE);
             }
             
-            paquete = crear_paquete();
             paquete->codigo_operacion = COMMIT;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
@@ -394,7 +390,6 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case DELETE_FILE:
-            paquete = crear_paquete();
             paquete->codigo_operacion = DELETE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
