@@ -1,0 +1,49 @@
+CREATE f1:tag
+TRUNCATE f1:tag 1024
+WRITE f1:tag 0 d1
+CREATE f2:tag
+TRUNCATE f2:tag 1024
+WRITE f2:tag 0 d2
+CREATE f3:tag
+TRUNCATE f3:tag 1024
+WRITE f3:tag 0 d3
+CREATE f4:tag
+TRUNCATE f4:tag 1024
+WRITE f4:tag 0 d4
+READ f1:tag 0 2
+READ f3:tag 0 2
+CREATE f5:tag
+TRUNCATE f5:tag 1024
+WRITE f5:tag 0 d5
+END
+
+TAM_MEMORIA=4096
+RETARDO_MEMORIA=1000
+ALGORITMO_REEMPLAZO=CLOCK-M
+# (Asumimos tam_pagina = 1024 bytes -> 4 marcos disponibles)
+
+Resultados Esperados
+
+    1. El WRITE f5:tag dispara el algoritmo, que empieza a escanear desde el frame_pointer (asumamos que es 0).
+
+    2. Primera Vuelta (busca U=0, M=0):
+
+        - Marco 0 (f1): (U=1, M=1). No es víctima. Pone U=0. Puntero avanza.
+
+        - Marco 1 (f2): (U=1, M=1). No es víctima. Pone U=0. Puntero avanza.
+
+        - Marco 2 (f3): (U=1, M=1). No es víctima. Pone U=0. Puntero avanza.
+
+        - Marco 3 (f4): (U=1, M=1). No es víctima. Pone U=0. Puntero avanza.
+
+        - No se encontró víctima. El puntero vuelve a 0.
+
+    3. Segunda Vuelta (busca U=0, M=1):
+
+        - Marco 0 (f1): Ahora tiene (U=0, M=1). Es la primera víctima candidata. Se selecciona.
+
+    4. Se debe loguear el reemplazo, indicando que la víctima es la página 0 de f1:tag porque fue la primera encontrada con U=0 en la segunda vuelta del algoritmo.
+
+        ## Query <ID>: Se reemplaza la página f1:tag/0 por la f5:tag/0
+
+    5. Como la página víctima estaba modificada (M=1), se debe realizar un flush de la misma antes del reemplazo.

@@ -21,7 +21,7 @@ void* registrar_interrupciones(void*)
 
     while (true)
     {
-        log_info(logger, "Recibiendo operación de Master");
+        log_info(logger, "## Listo para recibir interrupciones de Master");
         cod_op = recibir_operacion(socket_master_interrupt);
 
         switch (cod_op)
@@ -109,7 +109,7 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
         free(instruccion_cadena);
 
         pc++;
-    }
+    }    
 
     t_paquete* paquete = crear_paquete();
 
@@ -120,6 +120,7 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
     }
     else
     {
+        flush_all_modified_files();
         paquete->codigo_operacion = DESALOJO_QUERY;
         agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
     }

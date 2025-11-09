@@ -1,0 +1,36 @@
+CREATE file1:base 
+TRUNCATE file1:base 1024
+WRITE file1:base 0 data1
+CREATE file2:base
+TRUNCATE file2:base 1024
+WRITE file2:base 0 data2
+CREATE file3:base
+TRUNCATE file3:base 1024
+WRITE file3:base 0 data3
+CREATE file4:base
+TRUNCATE file4:base 1024
+WRITE file4:base 0 data4
+READ file2:base 0 5
+CREATE file5:base
+TRUNCATE file5:base 1024
+WRITE file5:base 0 data5
+END
+
+TAM_MEMORIA=4096
+RETARDO_MEMORIA=1000
+ALGORITMO_REEMPLAZO=LRU
+# (Asumimos tam_pagina = 1024 bytes -> 4 marcos disponibles)
+
+Resultados Esperados
+
+    1. Las primeras cuatro operaciones WRITE llenarán los marcos 0, 1, 2 y 3.
+
+    2. La operación READ file2:base actualizará el contador de "último uso" de la página de file2, convirtiendo a la página de file1 en la menos recientemente usada.
+
+    3. La operación WRITE file5:base no encontrará marcos libres y disparará el algoritmo de reemplazo.
+
+    4. Debe aparecer el log de reemplazo, indicando que la víctima es la página 0 de file1:base:
+
+        ## Query <ID>: Se reemplaza la página file1:base/0 por la file5:base/0
+
+    5. Si la página de file1 estaba modificada, se debe loguear un flush de esa página a Storage justo antes del reemplazo.

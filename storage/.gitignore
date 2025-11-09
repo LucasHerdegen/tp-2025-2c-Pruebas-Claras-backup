@@ -1,6 +1,7 @@
+# Filesystem generated files
+DIR_FileSystem/*
+
 # Generated files
-DIR_FileSystem/physical_blocks/
-DIR_FileSystem/files/
 bin/
 obj/
 *.log

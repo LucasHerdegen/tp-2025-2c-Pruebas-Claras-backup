@@ -1,6 +1,7 @@
 #include "servidor_workers.h"
 
 static void enviar_tam_bloque(int worker_socket);
+static char *respuesta_op_to_string(RespuestaOperacionFS cod_op);
 static void *handle_conexion_worker(void *arg);
 static void *servidor_workers(void *args);
 static Worker *buscar_o_crear_worker(int id, int socket);
@@ -13,6 +14,35 @@ static void enviar_tam_bloque(int worker_socket)
     agregar_a_paquete(paquete, &super_block.block_size, sizeof(uint32_t));
     enviar_paquete(paquete, worker_socket);
     eliminar_paquete(paquete);
+}
+
+static char *respuesta_op_to_string(RespuestaOperacionFS cod_op)
+{
+    switch (cod_op)
+    {
+    case FILE_TAG_INEXISTENTE:
+        return "File:Tag Inexistente";
+        break;
+    case FILE_TAG_PREEXISTENTE:
+        return "File:Tag Preexistente";
+        break;
+    case ESPACIO_INSUFICIENTE:
+        return "Espacio insuficiente";
+        break;
+    case ESCRITURA_NO_PERMITIDA:
+        return "Escritura no permitida en el File:Tag especificado";
+        break;
+    case LECTURA_O_ESCRITURA_FUERA_DE_LIMITE:
+        return "Lectura o escritura fuera de los límites del File:Tag";
+        break;
+    case ERROR_DESCONOCIDO:
+        return "Operación desconocida o fallo inesperado";
+        break;
+    default:
+        log_error(logger, "Error: Código de operación no reconocido");
+        return "Código de operación no reconocido.";
+        break;
+    }
 }
 
 static void *handle_conexion_worker(void *arg)
@@ -58,7 +88,6 @@ static void *handle_conexion_worker(void *arg)
 static void *servidor_workers(void *args)
 {
     char *puerto = strdup(config_storage.puerto_escucha);
-    log_info(logger, "Iniciando el servidor de Workers en el puerto %s...", puerto);
     int socket_servidor = iniciar_servidor(puerto);
 
     while (1)
@@ -104,120 +133,201 @@ static Worker *buscar_o_crear_worker(int id, int socket)
 static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, Worker *worker)
 {
     t_paquete *res_paquete = crear_paquete();
-    // * Si queres mockear todos los resultados ajusta esta variable a true.
-    bool mockeando = false;
+    uint32_t query_id = *(uint32_t *)list_get(data, 0);
 
     switch (op)
     {
     case CREATE:
     {
-        if (mockeando)
-            break;
-        char *file = list_get(data, 0);
-        char *tag = list_get(data, 1);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
 
+        pthread_mutex_lock(&mutex_filesystem_ops);
         RespuestaOperacionFS response = crear_file(file, tag);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
 
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Creado [%s:%s]", 0, file, tag) : log_error(logger, "Error al crear archivo por el worker '%d': %d", worker->id, response);
+        bool op_response_status = false;
+        res_paquete->codigo_operacion = CREATE_RESPONSE;
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "##%d - File Creado %s:%s", query_id, file, tag);
+            op_response_status = true;
+        }
+        else
+        {
+            log_error(logger, "##%d - Error en CREATE: [%s]: Argumentos utilizados: File: %s | Tag: %s", query_id, respuesta_op_to_string(response), file, tag);
+        }
+
+        agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
 
         break;
     }
     case TRUNCATE:
     {
-        if (mockeando)
-            break;
-        char *file = list_get(data, 0);
-        char *tag = list_get(data, 1);
-        uint32_t tamanio = *(uint32_t *)list_get(data, 2);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
+        uint32_t tamanio = *(uint32_t *)list_get(data, 3);
 
-        RespuestaOperacionFS response = truncar_archivo(file, tag, tamanio);
+        pthread_mutex_lock(&mutex_filesystem_ops);
+        RespuestaOperacionFS response = truncar_archivo(file, tag, tamanio, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
 
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Truncado [%s:%s] - Tamaño: [%d]", 0, file, tag, tamanio) : log_error(logger, "Error al truncar archivo por el worker '%d': %d", worker->id, response);
+        bool op_response_status = false;
+        res_paquete->codigo_operacion = TRUNCATE_RESPONSE;
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "##%d - File Truncado %s:%s - Tamaño: %d", query_id, file, tag, tamanio);
+            op_response_status = true;
+        }
+        else
+        {
+            log_error(logger, "##%d - Error en TRUNCATE: [%s]: Argumentos utilizados: File: %s | Tag: %s | Tamaño: %d", query_id, respuesta_op_to_string(response), file, tag, tamanio);
+        }
+
+        agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
 
         break;
     }
-    case READ:
+    case FETCH_PAGE:
     {
-        if (mockeando)
-            break;
-        char *nombre_archivo = list_get(data, 0);
-        char *tag = list_get(data, 1);
-        int numero_bloque = *(int *)list_get(data, 2);
+        char *nombre_archivo = list_get(data, 1);
+        char *tag = list_get(data, 2);
+        int numero_bloque_logico = *(int *)list_get(data, 3);
 
-        RespuestaLecturaFS response = leer_bloque(nombre_archivo, tag, numero_bloque);
-        t_paquete *paquete_respuesta = crear_paquete();
-        paquete_respuesta->codigo_operacion = READ;
-        agregar_a_paquete(paquete_respuesta, &response.res_cod_op, sizeof(RespuestaOperacionFS));
+        pthread_mutex_lock(&mutex_filesystem_ops);
+        RespuestaLecturaFS response = leer_bloque(nombre_archivo, tag, numero_bloque_logico);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
 
-        if (response.res_cod_op == OPERACION_OK)
-            log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque);
-        else
-            log_error(logger, "Error al leer bloque por el worker '%d': %d", worker->id, response.res_cod_op);
+        bool op_response_status = false;
+        res_paquete->codigo_operacion = FETCH_PAGE_RESPONSE;
 
         if (response.res_cod_op == OPERACION_OK)
         {
-            // TODO: Recibir el Query ID desde el worker y usarlo en el log
-            log_info(logger, "## Query ID: [%d] - Read en File [%s:%s] - Bloque Lógico: [%d]", 0, nombre_archivo, tag, numero_bloque);
+            log_info(logger, "##%d - Bloque Lógico Leído %s:%s - Número de Bloque: %d", query_id, nombre_archivo, tag, numero_bloque_logico);
+            op_response_status = true;
 
-            agregar_a_paquete(paquete_respuesta, response.contenido, super_block.block_size);
+            agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
+            agregar_a_paquete(res_paquete, response.contenido, super_block.block_size);
 
             free(response.contenido);
         }
         else
         {
-            log_error(logger, "Error al leer bloque por el worker '%d': %d", worker->id, response.res_cod_op);
+            agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
+            log_error(logger, "##%d - Error en FETCH PAGE: [%s]: Argumentos utilizados: File: %s | Tag: %s | Número de Bloque Logico: %d", query_id, respuesta_op_to_string(response.res_cod_op), nombre_archivo, tag, numero_bloque_logico);
         }
-
-        enviar_paquete(paquete_respuesta, worker->socket);
-        eliminar_paquete(paquete_respuesta);
 
         break;
     }
-    // TODO: revisar log de nuevo file:tag creado. No tendria que ir el nuevo?
     case TAG:
     {
-        if (mockeando)
-            break;
-        char *file_origen = list_get(data, 0);
-        char *tag_origen = list_get(data, 1);
-        char *file_destino = list_get(data, 2);
-        char *tag_destino = list_get(data, 3);
+        char *file_origen = list_get(data, 1);
+        char *tag_origen = list_get(data, 2);
+        char *file_destino = list_get(data, 3);
+        char *tag_destino = list_get(data, 4);
 
-        RespuestaOperacionFS response = tag_file(file_origen, tag_origen, file_destino, tag_destino);
+        pthread_mutex_lock(&mutex_filesystem_ops);
+        RespuestaOperacionFS response = tag_file(file_origen, tag_origen, file_destino, tag_destino, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
 
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - Tag Creado [%s:%s]", 0, file_destino, tag_destino) : log_error(logger, "Error al taggear archivo por el worker '%d': %d", worker->id, response);
+        bool op_response_status = false;
+
+        res_paquete->codigo_operacion = TAG_RESPONSE;
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "##%d - Tag Creado %s:%s", query_id, file_destino, tag_destino);
+            op_response_status = true;
+        }
+        else
+        {
+            log_error(logger, "##%d - Error en TAG: [%s]: Argumentos utilizados: FileOrigen: %s | TagOrigen: %s | FileDestino: %s | TagDestino: %s", query_id, respuesta_op_to_string(response), file_origen, tag_origen, file_destino, tag_destino);
+        }
+
+        agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
 
         break;
     }
     case COMMIT:
     {
-        if (mockeando)
-            break;
-        char *file = list_get(data, 0);
-        char *tag = list_get(data, 1);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
 
-        RespuestaOperacionFS response = commit_tag(file, tag);
+        pthread_mutex_lock(&mutex_filesystem_ops);
+        RespuestaOperacionFS response = commit_tag(file, tag, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
 
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - Commit Realizado [%s:%s]", 0, file, tag) : log_error(logger, "Error al commitear archivo por el worker '%d': %d", worker->id, response);
+        bool op_response_status = false;
+        res_paquete->codigo_operacion = COMMIT_RESPONSE;
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "##%d - Commit de File:Tag %s:%s", query_id, file, tag);
+            op_response_status = true;
+        }
+        else
+        {
+            log_error(logger, "##%d - Error en COMMIT: [%s]: Argumentos utilizados: File: %s | Tag: %s", query_id, respuesta_op_to_string(response), file, tag);
+        }
+
+        agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
 
         break;
     }
-    case FLUSH:
+    case SWAP_PAGE:
     {
-        if (mockeando)
-            break;
-        // Aca se manejarían las operaciones específicas del worker
-        log_info(logger, "Operación %d recibida del worker '%d'", op, worker->id);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
+        int id_bloque_logico = *(int *)list_get(data, 3);
+        void *buffer_a_escribir = list_get(data, 4);
+
+        pthread_mutex_lock(&mutex_filesystem_ops);
+        RespuestaOperacionFS response = escribir_bloque(file, tag, buffer_a_escribir, id_bloque_logico, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
+
+        bool op_response_status = false;
+        res_paquete->codigo_operacion = SWAP_PAGE_RESPONSE;
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "##%d - Bloque Lógico Escrito %s:%s - Número de Bloque: %d", query_id, file, tag, id_bloque_logico);
+            op_response_status = true;
+        }
+        else
+        {
+            log_error(logger, "##%d - Error en SWAP PAGE: [%s]: Argumentos utilizados: File: %s | Tag: %s | Número de Bloque Logico: %d | Data: %s", query_id, respuesta_op_to_string(response), file, tag, id_bloque_logico, (char *)buffer_a_escribir);
+        }
+
+        agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
+
         break;
     }
     case DELETE:
     {
-        if (mockeando)
-            break;
-        char *file = list_get(data, 0);
-        char *tag = list_get(data, 1);
-        RespuestaOperacionFS response = eliminar_tag(file, tag);
-        response == OPERACION_OK ? log_info(logger, "## Query ID: [%d] - File Eliminado [%s:%s]", 0, file, tag) : log_error(logger, "Error al eliminar archivo por el worker '%d': %d", worker->id, response);
+        char *file = list_get(data, 1);
+        char *tag = list_get(data, 2);
+
+        pthread_mutex_lock(&mutex_filesystem_ops);
+        RespuestaOperacionFS response = eliminar_tag(file, tag, query_id);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
+
+        bool op_response_status = false;
+        res_paquete->codigo_operacion = DELETE_RESPONSE;
+
+        if (response == OPERACION_OK)
+        {
+            log_info(logger, "##%d - Tag Eliminado %s:%s", query_id, file, tag);
+            op_response_status = true;
+        }
+        else
+        {
+            log_error(logger, "##%d - Error en DELETE: [%s]: Argumentos utilizados: File: %s | Tag: %s", query_id, respuesta_op_to_string(response), file, tag);
+        }
+
+        agregar_a_paquete(res_paquete, &op_response_status, sizeof(bool));
+
         break;
     }
     default:
@@ -236,6 +346,9 @@ static void handle_operaciones_worker(Worker *worker)
 
         if (cod_op_worker == -1)
         {
+            int cantidad_workers = list_size(lista_workers) - 1;
+            log_info(logger, "## Se desconecta el Worker [#%d] - Cantidad de Workers: [%d]", worker->id, cantidad_workers);
+
             pthread_mutex_lock(&mutex_workers);
             for (int i = 0; i < list_size(lista_workers); i++)
             {
@@ -249,8 +362,6 @@ static void handle_operaciones_worker(Worker *worker)
             }
             pthread_mutex_unlock(&mutex_workers);
 
-            log_error(logger, "## Se desconecta el Worker [#%d] - Cantidad de Workers: [%d]", worker->id, list_size(lista_workers));
-
             liberar_conexion(worker->socket);
             return;
         }
@@ -258,8 +369,6 @@ static void handle_operaciones_worker(Worker *worker)
         t_list *data = recibir_paquete(worker->socket);
 
         t_paquete *res_paquete = trigger_operaciones(cod_op_worker, data, worker);
-
-        usleep(config_storage.retardo_operaciones * 1000);
 
         enviar_paquete(res_paquete, worker->socket);
 

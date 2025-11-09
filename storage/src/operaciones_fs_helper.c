@@ -152,7 +152,7 @@ char *generar_path_bloque_logico(char *nombre_file, char *tag, int id_bloque_log
     return path_bloque;
 }
 
-void liberar_bloque_en_bitmap(int id_bloque)
+void liberar_bloque_en_bitmap(uint32_t query_id, int id_bloque)
 {
     t_bitarray *bitarray_temporal = bitarray_create_with_mode(
         g_bitmap_data,
@@ -163,127 +163,93 @@ void liberar_bloque_en_bitmap(int id_bloque)
 
     bitarray_destroy(bitarray_temporal);
 
-    log_info(logger, "Bitmap: Se liberó el bloque físico #%d.", id_bloque);
+    log_info(logger, "##%d - Bloque Físico Liberado - Número de Bloque: %d", query_id, id_bloque);
 }
 
-int copiar_contenido_archivos(char *source_path, char *dest_path)
+bool existe_file_tag(char *file_name, char *tag)
 {
-    FILE *source_file = fopen(source_path, "rb");
-    if (source_file == NULL)
+    char *ruta_tag = string_from_format("%s/%s/%s", rutas_storage.ruta_files, file_name, tag);
+    struct stat st = {0};
+    bool existe = (stat(ruta_tag, &st) == 0 && S_ISDIR(st.st_mode));
+    free(ruta_tag);
+    return existe;
+}
+
+bool escribir_bloque_fisico(char *path_bloque_fisico, void *data)
+{
+    // nota: importante abrir con wb+ para truncar el contenido original
+    FILE *archivo_bloque = fopen(path_bloque_fisico, "wb+");
+    if (archivo_bloque == NULL)
     {
-        log_error(logger, "Error al abrir archivo fuente %s: %s", source_path, strerror(errno));
-        return -1;
+        log_error(logger, "No se pudo abrir el bloque físico para escritura: %s", path_bloque_fisico);
+        return false;
     }
 
-    FILE *dest_file = fopen(dest_path, "wb");
-    if (dest_file == NULL)
+    size_t bytes_escritos = fwrite(data, 1, super_block.block_size, archivo_bloque);
+    if (bytes_escritos != super_block.block_size)
     {
-        log_error(logger, "Error al crear archivo destino %s: %s", dest_path, strerror(errno));
-        fclose(source_file);
-        return -1;
+        log_error(logger, "Error al escribir en el bloque físico: %s", path_bloque_fisico);
+        fclose(archivo_bloque);
+        return false;
     }
 
+    fclose(archivo_bloque);
+    return true;
+}
+
+int buscar_bloque_libre_en_bitmap()
+{
+    t_bitarray *bitarray_temporal = bitarray_create_with_mode(
+        g_bitmap_data,
+        g_bitmap_size_bytes,
+        LSB_FIRST);
+
+    for (int i = 0; i < super_block.blocks_count; i++)
+    {
+        if (!bitarray_test_bit(bitarray_temporal, i))
+        {
+            bitarray_destroy(bitarray_temporal);
+            return i;
+        }
+    }
+
+    bitarray_destroy(bitarray_temporal);
+    return -1;
+}
+
+void marcar_bloque_ocupado_en_bitmap(uint32_t query_id, int id_bloque)
+{
+    t_bitarray *bitarray_temporal = bitarray_create_with_mode(
+        g_bitmap_data,
+        g_bitmap_size_bytes,
+        LSB_FIRST);
+
+    bitarray_set_bit(bitarray_temporal, id_bloque);
+
+    bitarray_destroy(bitarray_temporal);
+
+    log_info(logger, "##%d - Bloque Físico Reservado - Número de Bloque: %d", query_id, id_bloque);
+}
+
+int copiar_archivo(const char *origen, const char *destino)
+{
+    FILE *f_origen = fopen(origen, "rb");
+    FILE *f_destino = fopen(destino, "wb");
+    if (f_origen == NULL || f_destino == NULL)
+    {
+        if (f_origen)
+            fclose(f_origen);
+        if (f_destino)
+            fclose(f_destino);
+        return -1;
+    }
     char buffer[4096];
-    size_t n;
-    while ((n = fread(buffer, 1, sizeof(buffer), source_file)) > 0)
+    size_t bytes_leidos;
+    while ((bytes_leidos = fread(buffer, 1, sizeof(buffer), f_origen)) > 0)
     {
-        if (fwrite(buffer, 1, n, dest_file) != n)
-        {
-            log_error(logger, "Error de escritura en archivo destino %s: %s", dest_path, strerror(errno));
-            fclose(source_file);
-            fclose(dest_file);
-            return -1;
-        }
+        fwrite(buffer, 1, bytes_leidos, f_destino);
     }
-
-    if (ferror(source_file))
-    {
-        log_error(logger, "Error de lectura en archivo fuente %s: %s", source_path, strerror(errno));
-        fclose(source_file);
-        fclose(dest_file);
-        return -1;
-    }
-
-    fclose(source_file);
-    fclose(dest_file);
+    fclose(f_origen);
+    fclose(f_destino);
     return 0;
-}
-
-int copiar_directorio_recursivamente(const char *source_path, const char *parent_dest_path, const char *dest_dir_name)
-{
-    DIR *dir;
-    struct dirent *entry;
-    struct stat stat_buf;
-    int res = 0;
-
-    char *destino_path = string_from_format("%s/%s", parent_dest_path, dest_dir_name);
-
-    if (mkdir(destino_path, 0777) != 0)
-    {
-
-        if (errno != EEXIST)
-        {
-            log_error(logger, "Error al crear directorio destino %s: %s", destino_path, strerror(errno));
-            free(destino_path);
-            return -1;
-        }
-    }
-
-    dir = opendir(source_path);
-    if (dir == NULL)
-    {
-        log_error(logger, "Error al abrir directorio fuente %s: %s", source_path, strerror(errno));
-        free(destino_path);
-        return -1;
-    }
-
-    while ((entry = readdir(dir)) != NULL)
-    {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
-        {
-            continue;
-        }
-
-        char *entry_source_path = string_from_format("%s/%s", source_path, entry->d_name);
-
-        if (lstat(entry_source_path, &stat_buf) == -1)
-        {
-            log_error(logger, "Error al obtener stat de %s: %s", entry_source_path, strerror(errno));
-            free(entry_source_path);
-            res = -1;
-            break;
-        }
-
-        if (S_ISREG(stat_buf.st_mode))
-        {
-            char *entry_dest_path = string_from_format("%s/%s", destino_path, entry->d_name);
-            if (copiar_contenido_archivos(entry_source_path, entry_dest_path) != 0)
-            {
-                res = -1;
-                log_error(logger, "Fallo al copiar archivo %s", entry_source_path);
-                free(entry_source_path);
-                free(entry_dest_path);
-                break;
-            }
-            free(entry_dest_path);
-        }
-        else if (S_ISDIR(stat_buf.st_mode))
-        {
-
-            if (copiar_directorio_recursivamente(entry_source_path, destino_path, entry->d_name) != 0)
-            {
-                res = -1;
-                log_error(logger, "Fallo en la copia recursiva del subdirectorio %s", entry_source_path);
-                free(entry_source_path);
-                break;
-            }
-        }
-
-        free(entry_source_path);
-    }
-
-    closedir(dir);
-    free(destino_path);
-
-    return res;
 }

@@ -122,14 +122,18 @@ Instruccion decode(char* linea)
 
 void execute(Instruccion inst, uint32_t qid)
 {
-    t_paquete* paquete = NULL;
+    t_paquete* paquete = crear_paquete();
+    t_list* storage_response = NULL;
     int res;
     int err;
+    int cod;
+    bool operation_result;
+    
+    agregar_a_paquete(paquete, &qid, sizeof(uint32_t));
 
     switch (inst.tipo_instruccion)
     {
         case CREATE_FILE:
-            paquete = crear_paquete();
             paquete->codigo_operacion = CREATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
@@ -142,6 +146,25 @@ void execute(Instruccion inst, uint32_t qid)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 log_error(logger, "CREATE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
+            }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != CREATE_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo crear %s:%s.", inst.archivo, inst.tag);
+                return;
             }
 
             err = crear_filetag(inst.archivo, inst.tag);
@@ -160,7 +183,6 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case TRUNCATE_FILE:
-            paquete = crear_paquete();
             paquete->codigo_operacion = TRUNCATE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
@@ -181,6 +203,25 @@ void execute(Instruccion inst, uint32_t qid)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 log_error(logger, "TRUNCATE %s:%s %u", inst.archivo, inst.tag, inst.tamanio); 
                 exit(EXIT_FAILURE);
+            }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != TRUNCATE_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo truncar %s:%s. %u", inst.archivo, inst.tag, inst.tamanio);
+                return;
             }
 
             err = truncate_file(inst.archivo, inst.tag, inst.tamanio, qid);
@@ -206,7 +247,7 @@ void execute(Instruccion inst, uint32_t qid)
             }
 
             log_info(logger,
-                "Query %u: Acción: ESCRIBIR - Dirección Física: %u - Valor: %s",
+                "## Query %u: Acción: ESCRIBIR - Dirección Física: %u - Valor: %s",
                 qid, inst.dir_base, inst.contenido);
 
             break;
@@ -225,8 +266,9 @@ void execute(Instruccion inst, uint32_t qid)
                 exit(EXIT_FAILURE); 
             }
 
-            paquete = crear_paquete();
             paquete->codigo_operacion = LECTURA_QUERY; 
+            agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo));
+            agregar_a_paquete(paquete, inst.tag, strlen(inst.tag));
             agregar_a_paquete(paquete, buffer, inst.tamanio);
 
             res = enviar_paquete(paquete, socket_master_escucha); 
@@ -238,7 +280,7 @@ void execute(Instruccion inst, uint32_t qid)
             }
 
             log_info(logger,
-                "Query %u: Acción: LEER - Dirección Física: %u - Valor: %s",
+                "## Query %u: Acción: LEER - Dirección Física: %u - Valor: %s",
                 qid, inst.dir_base, buffer);
 
             free(buffer);
@@ -246,7 +288,7 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case TAG_FILE:
-            paquete = crear_paquete();
+        
             paquete->codigo_operacion = TAG;
 
             // origen
@@ -268,10 +310,38 @@ void execute(Instruccion inst, uint32_t qid)
                 exit(EXIT_FAILURE);
             }
 
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != TAG_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo taggear %s:%s.", inst.archivo, inst.tag);
+                return;
+            }
+
             break;
 
         case COMMIT_FILE:
-            paquete = crear_paquete();
+            // flush implícito...
+            err = flush_file(inst.archivo, inst.tag);
+
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Error en el flush implícito para COMMIT de %s:%s",
+                    inst.archivo, inst.tag);
+                exit(EXIT_FAILURE);
+            }
+            
             paquete->codigo_operacion = COMMIT;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
@@ -284,6 +354,25 @@ void execute(Instruccion inst, uint32_t qid)
                 log_error(logger, "Se ha desconectado Storage... Terminando.");
                 log_error(logger, "COMMIT %s:%s", inst.archivo, inst.tag);
                 exit(EXIT_FAILURE);
+            }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != COMMIT_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo commitear %s:%s.", inst.archivo, inst.tag);
+                return;
             }
 
             break;
@@ -301,7 +390,6 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case DELETE_FILE:
-            paquete = crear_paquete();
             paquete->codigo_operacion = DELETE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
@@ -315,6 +403,25 @@ void execute(Instruccion inst, uint32_t qid)
                 log_error(logger, "DELETE %s:%s", inst.archivo, inst.tag); 
                 exit(EXIT_FAILURE);
             }
+
+            cod = recibir_operacion(socket_storage);
+
+            if (cod != DELETE_RESPONSE)
+            {
+                log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+                exit(EXIT_FAILURE);
+            }
+
+            storage_response = recibir_paquete(socket_storage);
+            operation_result = *(bool*)list_get(storage_response, 0);
+
+            list_destroy_and_destroy_elements(storage_response, free);
+
+            if (!operation_result)
+            {
+                log_error(logger, "Error: Storage no pudo eliminar %s:%s.", inst.archivo, inst.tag);
+                return;
+            }
             
             err = delete_filetag(inst.archivo, inst.tag, qid);
 
@@ -327,11 +434,15 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case END_FILE:
+            eliminar_paquete(paquete);
             hay_que_ejecutar = false;
+
             break;
 
         default:
+            eliminar_paquete(paquete);
             log_info(logger, "Default");
+
             break; 
     }
 }

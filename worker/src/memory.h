@@ -56,7 +56,7 @@ FileTag* get_filetag(const char* file, const char* tag);
 
 int crear_filetag(const char* file, const char* tag);
 
-int find_owner_of_frame(int frame, FileTag** out_owner, uint32_t* out_page_index);
+int find_owner_of_frame(uint64_t frame, FileTag** out_owner, uint32_t* out_page_index);
 
 /* Operaciones básicas */
 int write_file(const char* file, const char* tag, uint32_t dir_base, const void* buffer, uint32_t buffer_size, uint32_t qid);
@@ -77,6 +77,8 @@ int write_page(Page* page, const byte* buffer, const uint32_t size, const uint32
 int read_page(Page* page, byte* dst, const uint32_t size, const uint32_t offset_in_page);
 
 int flush_file(const char* file, const char* tag);
+
+void flush_all_modified_files();
 
 int delete_filetag(char* file, char* tag, uint32_t qid);
 

@@ -6,6 +6,7 @@ uint32_t paginas_libres = 0;
 t_list* file_tags = NULL;
 bool* bitmap = NULL;
 static uint64_t access_counter = 0;
+static uint64_t frame_pointer = 0;
 
 int (*algoritmo_remplazo)(FileTag*, uint32_t, uint32_t);
 
@@ -36,11 +37,11 @@ void iniciar_memoria_interna(void)
 
     if (!bitmap)
     {
-        log_error(logger, "No se pudo reservar bitmap");
+        log_error(logger, "No se pudo reservar bitmap... Terminando.");
         exit(EXIT_FAILURE);
     }
 
-    log_info(logger, "Memoria interna inicializada: %u bytes, %u páginas de %u bytes",
+    log_info(logger, "## Memoria interna inicializada: %u bytes, %u páginas de %u bytes",
              config_worker.tam_memoria, cant_paginas, tam_pagina);
 
     if (strcmp(config_worker.algoritmo_reemplazo, "LRU") == 0)
@@ -104,7 +105,7 @@ int search_free_frame(void)
     return FREE_FRAME_NOT_FOUND;
 }
 
-int find_owner_of_frame(int frame, FileTag** out_owner, uint32_t* out_page_index)
+int find_owner_of_frame(uint64_t frame, FileTag** out_owner, uint32_t* out_page_index)
 {
     for (int i = 0; i < list_size(file_tags); ++i)
     {
@@ -168,6 +169,7 @@ int lru_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
         }
         
         victim_owner->paginas[victim_page].modificado = false;
+        victim_owner->paginas[victim_page].en_storage = true;
     }
 
     log_info(logger, "## Query %u: Se reemplaza la página %s:%s/%u por la %s:%s/%u",
@@ -193,26 +195,140 @@ int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t q
     bool found = 1 == 2;
     FileTag* victim_owner = NULL;
     uint32_t victim_page = 0;
+    uint64_t limit  = frame_pointer == 0 ?  cant_paginas : frame_pointer - 1 ;
+    int frame_result;
+    FileTag* ft_actual = NULL;
+    uint32_t page_actual = 0;
+    Page* pg = NULL;
 
-    for (uint32_t i = 0; i < list_size(file_tags) && !found; i++)
+    /* 1er vuelta */
+    while (frame_pointer != limit && !found)
     {
-        FileTag* ft = list_get(file_tags, i);
-        for (uint32_t p = 0; i < ft->page_count && !found; i++)
+        frame_result = find_owner_of_frame(frame_pointer, &ft_actual, &page_actual);
+        
+        if (frame_result == OWNER_NOT_FOUND)
         {
-            Page* pg = &ft->paginas[p];
-            if (pg->presencia && !pg->uso && !pg->modificado)
-            {
-                victim_owner = ft;
-                victim_page = p;
-                found = true;
-            }
+            log_error(logger, "Error: no debería haber frame ocupado y que no le pertenezca a nadie");
+            exit(EXIT_FAILURE);
         }
+
+        pg = &ft_actual->paginas[page_actual];
+
+        if (pg && !pg->uso && !pg->modificado)
+        {
+            victim_owner = ft_actual;
+            victim_page = page_actual;
+            found = true;
+        }
+
+        frame_pointer = (frame_pointer + 1) % cant_paginas;
     }
 
-    if (!found)
+    /* 2da vuelta*/
+    while (frame_pointer != limit && !found)
+    {
+        frame_result = find_owner_of_frame(frame_pointer, &ft_actual, &page_actual);
+
+        if (frame_result == OWNER_NOT_FOUND)
+        {
+            log_error(logger, "Error: no debería haber frame ocupado y que no le pertenezca a nadie");
+            exit(EXIT_FAILURE);
+        }
+
+        pg = &ft_actual->paginas[page_actual];
+
+        if (pg && !pg->uso && pg->modificado)
+        {
+            victim_owner = ft_actual;
+            victim_page = page_actual;
+            found = true;
+        }
+        else
+            pg->uso = false;
+        
+        frame_pointer = (frame_pointer + 1) % cant_paginas;
+    }
+    
+    /* 3er vuelta */
+    while (frame_pointer != limit && !found)
+    {
+        frame_result = find_owner_of_frame(frame_pointer, &ft_actual, &page_actual);
+        
+        if (frame_result == OWNER_NOT_FOUND)
+        {
+            log_error(logger, "Error: no debería haber frame ocupado y que no le pertenezca a nadie");
+            exit(EXIT_FAILURE);
+        }
+
+        pg = &ft_actual->paginas[page_actual];
+
+        if (pg && !pg->uso && !pg->modificado)
+        {
+            victim_owner = ft_actual;
+            victim_page = page_actual;
+            found = true;
+        }
+
+        frame_pointer = (frame_pointer + 1) % cant_paginas;
+    }
+    
+    /* 4ta vuelta*/
+    while (frame_pointer != limit && !found)
+    {
+        frame_result = find_owner_of_frame(frame_pointer, &ft_actual, &page_actual);
+
+        if (frame_result == OWNER_NOT_FOUND)
+        {
+            log_error(logger, "Error: no debería haber frame ocupado y que no le pertenezca a nadie");
+            exit(EXIT_FAILURE);
+        }
+
+        pg = &ft_actual->paginas[page_actual];
+
+        if (pg && !pg->uso && pg->modificado)
+        {
+            victim_owner = ft_actual;
+            victim_page = page_actual;
+            found = true;
+        }
+        else
+            pg->uso = false;
+        
+        frame_pointer = (frame_pointer + 1) % cant_paginas;
+    }
+
+    if (!found) 
         return FREE_FRAME_NOT_FOUND;
 
+    int frame = victim_owner->paginas[victim_page].frame_number;
+
+    if (victim_owner->paginas[victim_page].modificado)
+    {
+        int flush_res = flush_page_to_storage(victim_owner, victim_page);
+
+        if (flush_res != 0)
+        {
+            log_error(logger, "flush_page_to_storage falló para %s:%s pag %u", victim_owner->file, victim_owner->tag, victim_page);
+            return FREE_FRAME_NOT_FOUND;
+        }
+        
+        victim_owner->paginas[victim_page].modificado = false;
+        victim_owner->paginas[victim_page].en_storage = true;
+    }
+
+    log_info(logger, "## Query %u: Se reemplaza la página %s:%s/%u por la %s:%s/%u",
+        qid, victim_owner->file, victim_owner->tag, victim_page, ft_owner->file, ft_owner->tag, page_idx);
     
+    // liberar la página del owner
+    victim_owner->paginas[victim_page].presencia = false;
+    victim_owner->paginas[victim_page].frame_number = -1;
+    victim_owner->paginas[victim_page].uso = false;
+    victim_owner->paginas[victim_page].last_used = 0;
+
+    if (frame >= 0 && (uint32_t)frame < cant_paginas)
+        return frame;
+
+    return FREE_FRAME_NOT_FOUND;   
 }
 
 FileTag* get_filetag(const char* file, const char* tag)
@@ -454,7 +570,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
     memcpy(dest_frame, data, tam_pagina);
     list_destroy_and_destroy_elements(respuesta, free);
 
-    log_info(logger, "Query %u: - Memoria Add - File: %s - Tag: %s - Pagina: %u - Marco: %d",
+    log_info(logger, "## Query %u: - Memoria Add - File: %s - Tag: %s - Pagina: %u - Marco: %d",
         qid, file, tag, page_number, frame_num);
     
     return SUCCESS;
@@ -472,7 +588,7 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number)
     if (!src) return MEMORY_INCONSISTENCY;
 
     t_paquete* paquete = crear_paquete();
-    paquete->codigo_operacion = PAGE_COPY;
+    paquete->codigo_operacion = SWAP_PAGE;
     agregar_a_paquete(paquete, owner->file, strlen(owner->file) + 1);
     agregar_a_paquete(paquete, owner->tag, strlen(owner->tag) + 1);
     agregar_a_paquete(paquete, &page_number, sizeof(uint32_t));
@@ -486,28 +602,29 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number)
         log_error(logger, "flush_page: Storage desconectado al enviar WRITE");
         exit(EXIT_FAILURE);
     }
-/*
+
     int cod = recibir_operacion(socket_storage);
 
-    if (cod == WRITE)
+    if (cod != SWAP_PAGE_RESPONSE)
     {
-        t_list* respuesta = recibir_paquete(socket_storage);
-        list_destroy_and_destroy_elements(respuesta, free);
-        log_info(logger, "Bloque fisico reservado/escrito (flush) - File: %s Tag: %s Pag: %u",
-            owner->file, owner->tag, page_number);
-        return 0;
-    }
-    else if (cod == -1)
-    {
-        log_error(logger, "flush_page: Storage se desconectó");
+        log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
         exit(EXIT_FAILURE);
     }
-    else
+
+    t_list* storage_response = recibir_paquete(socket_storage);
+    bool operation_result = *(bool*)list_get(storage_response, 0);
+
+    list_destroy_and_destroy_elements(storage_response, free);
+
+    if (!operation_result)
     {
-        log_error(logger, "flush_page: codigo inesperado de Storage: %d", cod);
-        return -1;
+        log_error(logger, "Error: Storage no pudo guardar la página %u de %s:%s.",
+            page_number, owner->file, owner->tag);
+        return MEMORY_INCONSISTENCY;
     }
-*/
+
+    owner->paginas[page_number].en_storage = true;
+
     log_info(logger, "Bloque fisico reservado/escrito (flush) - File: %s Tag: %s Pag: %u",
         owner->file, owner->tag, page_number);
 
@@ -620,6 +737,25 @@ int flush_file(const char* file, const char* tag)
         exit(EXIT_FAILURE);
     }
 
+    int cod = recibir_operacion(socket_storage);
+
+    if (cod != FLUSH_RESPONSE)
+    {
+        log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+        exit(EXIT_FAILURE);
+    }
+
+    t_list* storage_response = recibir_paquete(socket_storage);
+    bool operation_result = *(bool*)list_get(storage_response, 0);
+
+    list_destroy_and_destroy_elements(storage_response, free);
+
+    if (!operation_result)
+    {
+        log_error(logger, "Error: Storage no pudo flushear %s:%s.", file, tag);
+        return MEMORY_INCONSISTENCY;
+    }
+
     log_info(logger, "FLUSH %s:%s -> %u páginas modificadas", file, tag, modified_count);
 
     return SUCCESS;
@@ -669,4 +805,32 @@ void remove_filetag(char* file, char* tag)
             return;
         }       
     }
+}
+
+void flush_all_modified_files()
+{
+    log_info(logger, "Iniciando flush implícito por desalojo...");
+
+    for (int i = 0; i < list_size(file_tags); i++)
+    {
+        FileTag* ft = (FileTag*)list_get(file_tags, i);
+        bool tiene_modificaciones = false;
+
+        for (uint32_t p = 0; p < ft->page_count; p++)
+        {
+            if (ft->paginas[p].modificado)
+            {
+                tiene_modificaciones = true;
+                break; // Basta con una página modificada para flushear todo el File:Tag
+            }
+        }
+
+        if (tiene_modificaciones)
+        {
+            log_info(logger, "Desalojo: Se encontraron modificaciones en %s:%s. Flusheando...", ft->file, ft->tag);
+            flush_file(ft->file, ft->tag);
+        }
+    }
+    
+    log_info(logger, "Flush implícito por desalojo finalizado.");
 }

@@ -16,16 +16,31 @@ int g_bitmap_size_bytes;
 
 int main(int argc, char *argv[])
 {
-    g_bitmap_data = NULL;
-    g_bitmap_size_bytes = 0;
-
-    t_config *config_file = config_create("storage.config");
-
-    if (!config_file)
+    logger = log_create("storage.log", "STORAGE", true, config_storage.log_level);
+    if (!logger)
     {
-        printf("No se pudo abrir el archivo storage.config");
+        printf("Ha ocurrido un error a la hora de inicializar el logger...");
         return EXIT_FAILURE;
     }
+
+    if (argc != 2)
+    {
+        log_error(logger, "Cantidad de argumentos incorrecta.");
+        return EXIT_FAILURE;
+    }
+
+    char *config_path = argv[1];
+
+    t_config *config_file = config_create(config_path);
+    if (!config_file)
+    {
+        log_error(logger, "No se pudo abrir el archivo de configuracion en la ruta: %s", config_path);
+        return EXIT_FAILURE;
+    }
+    log_info(logger, "Archivo de configuracion en uso: %s \n", config_path);
+
+    g_bitmap_data = NULL;
+    g_bitmap_size_bytes = 0;
 
     inicializar_config(
         config_get_string_value(config_file, "PUERTO_ESCUCHA"),
@@ -37,18 +52,26 @@ int main(int argc, char *argv[])
 
     config_destroy(config_file);
 
-    logger = log_create("storage.log", "STORAGE", true, config_storage.log_level);
-    if (!logger)
-    {
-        printf("Ha ocurrido un error a la hora de inicializar el logger...");
-        return EXIT_FAILURE;
-    }
-
     lista_workers = list_create();
 
     inicializar_filesystem();
 
-    // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE 
+    log_info(logger, "Config General: \n PUERTO_ESCUCHA: %s \n FRESH_START: %s \n PUNTO_MONTAJE: %s \n RETARDO_OPERACION: %d \n RETARDO_ACCESO_BLOQUE: %d \n LOG_LEVEL: %d \n",
+             config_storage.puerto_escucha,
+             config_storage.fresh_start ? "TRUE" : "FALSE",
+             config_storage.punto_montaje,
+             config_storage.retardo_operaciones,
+             config_storage.retardo_acceso_a_bloque,
+             config_storage.log_level);
+
+    log_info(logger, "Config SuperBlock: \n FS_SIZE: %d \n BLOCK_SIZE: %d \n BLOCKS_COUNT: %d \n",
+             super_block.fs_size,
+             super_block.block_size,
+             super_block.blocks_count);
+
+    log_warning(logger, "----- Inicia Traza de Ejecucion -----");
+
+    // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE
     lanzar_servidor_workers();
 
     while (1)
