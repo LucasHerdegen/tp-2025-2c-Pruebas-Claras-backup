@@ -588,7 +588,7 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number)
     if (!src) return MEMORY_INCONSISTENCY;
 
     t_paquete* paquete = crear_paquete();
-    paquete->codigo_operacion = PAGE_COPY;
+    paquete->codigo_operacion = SWAP_PAGE;
     agregar_a_paquete(paquete, owner->file, strlen(owner->file) + 1);
     agregar_a_paquete(paquete, owner->tag, strlen(owner->tag) + 1);
     agregar_a_paquete(paquete, &page_number, sizeof(uint32_t));
@@ -603,29 +603,28 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number)
         exit(EXIT_FAILURE);
     }
 
-    owner->paginas[page_number].en_storage = true;
-/*
     int cod = recibir_operacion(socket_storage);
 
-    if (cod == WRITE)
+    if (cod != SWAP_PAGE_RESPONSE)
     {
-        t_list* respuesta = recibir_paquete(socket_storage);
-        list_destroy_and_destroy_elements(respuesta, free);
-        log_info(logger, "Bloque fisico reservado/escrito (flush) - File: %s Tag: %s Pag: %u",
-            owner->file, owner->tag, page_number);
-        return 0;
-    }
-    else if (cod == -1)
-    {
-        log_error(logger, "flush_page: Storage se desconectó");
+        log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
         exit(EXIT_FAILURE);
     }
-    else
+
+    t_list* storage_response = recibir_paquete(socket_storage);
+    bool operation_result = *(bool*)list_get(storage_response, 0);
+
+    list_destroy_and_destroy_elements(storage_response, free);
+
+    if (!operation_result)
     {
-        log_error(logger, "flush_page: codigo inesperado de Storage: %d", cod);
-        return -1;
+        log_error(logger, "Error: Storage no pudo guardar la página %u de %s:%s.",
+            page_number, owner->file, owner->tag);
+        return MEMORY_INCONSISTENCY;
     }
-*/
+
+    owner->paginas[page_number].en_storage = true;
+
     log_info(logger, "Bloque fisico reservado/escrito (flush) - File: %s Tag: %s Pag: %u",
         owner->file, owner->tag, page_number);
 
@@ -736,6 +735,25 @@ int flush_file(const char* file, const char* tag)
     {
         log_error(logger, "Se ha desconectado Storage... Terminando.");
         exit(EXIT_FAILURE);
+    }
+
+    int cod = recibir_operacion(socket_storage);
+
+    if (cod != FLUSH_RESPONSE)
+    {
+        log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
+        exit(EXIT_FAILURE);
+    }
+
+    t_list* storage_response = recibir_paquete(socket_storage);
+    bool operation_result = *(bool*)list_get(storage_response, 0);
+
+    list_destroy_and_destroy_elements(storage_response, free);
+
+    if (!operation_result)
+    {
+        log_error(logger, "Error: Storage no pudo flushear %s:%s.", file, tag);
+        return MEMORY_INCONSISTENCY;
     }
 
     log_info(logger, "FLUSH %s:%s -> %u páginas modificadas", file, tag, modified_count);
