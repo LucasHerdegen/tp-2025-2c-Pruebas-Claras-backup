@@ -47,6 +47,8 @@ void* registrar_interrupciones(void*)
                 break;
         }
     }
+
+    return NULL;
 }
 
 void manejar_master()

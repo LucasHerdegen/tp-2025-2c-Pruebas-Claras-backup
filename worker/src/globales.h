@@ -27,10 +27,32 @@ _Atomic extern bool hay_que_ejecutar;
 _Atomic extern bool hay_interrupcion;
 _Atomic extern bool end;
 
+/**
+ * @brief Concatena un path base con un nombre de archivo.
+ *
+ * @param path Ruta base del directorio.
+ * @param file_name Nombre del archivo.
+ * @return char* Nueva cadena con la ruta completa (debe ser liberada con free).
+ */
 char* format_path(char *path, char *file_name);
 
+/**
+ * @brief Divide una cadena en tokens basándose en un delimitador.
+ *
+ * @param cadena Cadena original a parsear.
+ * @param delimitador Carácter o cadena usada como separador.
+ * @param cantidad_tokens Puntero donde se almacenará la cantidad de tokens encontrados.
+ * @return char** Array de strings con los tokens (terminado en NULL).
+ */
 char** parsear_cadena(const char* cadena, const char* delimitador, int* cantidad_tokens);
 
+/**
+ * @brief Libera la memoria asignada a un array de tokens.
+ *
+ * Libera tanto las strings individuales como el array contenedor.
+ *
+ * @param tokens Array de strings generado por parsear_cadena.
+ */
 void liberar_tokens(char** tokens);
 
 #endif
