@@ -228,9 +228,12 @@ int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t q
                     if (pg->modificado)
                     {
                         int flush_res = flush_page_to_storage(ft_exam, page_exam);
-                        if (flush_res != SUCCESS) 
+                        if (flush_res != SUCCESS)
+                        {
                             log_error(logger, "Fallo flush al desalojar por Clock-M");
                             return FREE_FRAME_NOT_FOUND;
+                        }
+                            
                     
                         pg->modificado = false;
                         pg->en_storage = true;
