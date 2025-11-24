@@ -318,7 +318,14 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag, uint32_t query_id)
 
         int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, i);
 
+        if (i % 3 == 0) 
+        {
+            log_info(logger, "##%d - COMMIT %s:%s PROGRESO: Procesando bloque %d de %d", 
+                     query_id, file_name, tag, i, list_size(metadata->bloques));
+        }
+
         void *contenido = leer_contenido_bloque_fisico(id_bloque_fisico_actual);
+
         usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
         char *hash = crypto_md5(contenido, super_block.block_size);
