@@ -1,5 +1,0 @@
-CREATE file1:tagA
-TRUNCATE file1:tagA 256
-WRITE file1:tagA 0 HolaMundo
-READ file1:tagA 0 9
-END

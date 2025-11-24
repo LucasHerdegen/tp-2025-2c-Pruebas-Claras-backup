@@ -46,7 +46,7 @@ void iniciar_memoria_interna(void)
 
     if (strcmp(config_worker.algoritmo_reemplazo, "LRU") == 0)
         algoritmo_remplazo = lru_select_victim_frame;
-    else if (strcmp(config_worker.algoritmo_reemplazo, "CLOCK-M"))
+    else if (strcmp(config_worker.algoritmo_reemplazo, "CLOCK-M") == 0)
         algoritmo_remplazo = clock_m_select_victim_frame;
     else
     {
