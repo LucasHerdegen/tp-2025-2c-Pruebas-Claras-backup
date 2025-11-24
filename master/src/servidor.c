@@ -88,15 +88,14 @@ void registrar_query_monitor(int socket_monitor)
     t_list* query_data = recibir_paquete(socket_monitor);
     char* path = (char*)list_get(query_data, 0);
 
-    pthread_mutex_lock(&mutex_ready);
-
-    bool encontrado = false;
     Query* query = NULL;
+    bool encontrado = false;
+
+    pthread_mutex_lock(&mutex_ready);
 
     for (int i = 0; i < list_size(lista_ready) && !encontrado; i++)
     {
         Query* actual = list_get(lista_ready, i);
-        
         if (strcmp(actual->path, path) == 0 && actual->socket_monitor == -1)
         {
             query = actual;
@@ -133,6 +132,8 @@ void registrar_query_monitor(int socket_monitor)
     pthread_detach(thread_monitor); 
 
     list_destroy_and_destroy_elements(query_data, free);
+
+    sem_post(&sem_cantidad_ready);
 }
 
 void* monitorear_conexion_query(void* arg)
@@ -152,10 +153,8 @@ void* monitorear_conexion_query(void* arg)
         Query* query = buscar_query_por_qid(qid, NULL);
 
         if (query)
-        {
             gestionar_desconexion_query(query, false);
-            liberar_query(query);
-        }
+        
     }
 
     liberar_conexion(sock);
@@ -167,19 +166,28 @@ void registrar_worker_escucha(int socket_worker)
 {
     t_list* worker_data = recibir_paquete(socket_worker);
     uint32_t worker_id = *(uint32_t*)list_get(worker_data, 0);
-
     list_destroy_and_destroy_elements(worker_data, free);
+
+    Worker* worker_existente = buscar_worker_por_id(worker_id);
+    if (worker_existente)
+    {
+        log_warning(logger, "Reconexión detectada: Worker %u ya existía. Eliminando sesión anterior (Zombie).", worker_id);
+        gestionar_desconexion_worker(worker_existente);
+    }
 
     Worker* worker = malloc(sizeof(Worker));
     worker->query_asociada = NULL;
     worker->ocupado = false;
     worker->socket_escucha = socket_worker;
     worker->id = worker_id;
+    sem_init(&worker->sem_sync_desalojo, 0,0);
 
     pthread_mutex_lock(&mutex_workers);
     list_add(lista_workers, worker);
     int cantidad = list_size(lista_workers);
     pthread_mutex_unlock(&mutex_workers);
+
+    sem_post(&sem_cantidad_workers);
 
     log_info(logger,
         "## Se conecta el Worker %u via escucha - Cantidad total de Workers: %d", worker->id, cantidad);

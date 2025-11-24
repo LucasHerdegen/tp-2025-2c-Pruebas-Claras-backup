@@ -262,18 +262,21 @@ void execute(Instruccion inst, uint32_t qid)
                 exit(EXIT_FAILURE); 
             }
 
-            paquete->codigo_operacion = LECTURA_QUERY; 
-            agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo));
-            agregar_a_paquete(paquete, inst.tag, strlen(inst.tag));
-            agregar_a_paquete(paquete, buffer, inst.tamanio);
+            t_paquete* paquete_master = crear_paquete();
+            paquete_master->codigo_operacion = LECTURA_QUERY; 
+            agregar_a_paquete(paquete_master, inst.archivo, strlen(inst.archivo) + 1);
+            agregar_a_paquete(paquete_master, inst.tag, strlen(inst.tag) + 1);
+            agregar_a_paquete(paquete_master, buffer, inst.tamanio);
 
-            res = enviar_paquete(paquete, socket_master_escucha); 
+            res = enviar_paquete(paquete_master, socket_master_escucha); 
             if (res < 0)
             {
                 log_error(logger, "Se desconecto master");
                 log_error(logger, "READ %s:%s %d %d", inst.archivo, inst.tag, inst.dir_base, inst.tamanio);
                 exit(EXIT_FAILURE); 
             }
+
+            eliminar_paquete(paquete);
 
             log_info(logger,
                 "## Query %u: Acción: LEER - Dirección Física: %u - Valor: %s",
@@ -325,11 +328,21 @@ void execute(Instruccion inst, uint32_t qid)
                 return;
             }
 
+            err = crear_filetag(inst.archivo_destino, inst.tag_destino);
+
+            if (err != SUCCESS)
+            {
+                log_error(logger, "Ocurrio un error a la hora de crear la estructura administrativa para el TAG destino");
+                exit(EXIT_FAILURE);
+            }
+            
+            log_info(logger, "FileTag destino creado localmente: %s:%s", inst.archivo_destino, inst.tag_destino);
+
             break;
 
         case COMMIT_FILE:
             // flush implícito...
-            err = flush_file(inst.archivo, inst.tag);
+            err = flush_file(inst.archivo, inst.tag, qid);
 
             if (err != SUCCESS)
             {
@@ -374,7 +387,7 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case FLUSH_FILE:
-            err = flush_file(inst.archivo, inst.tag);
+            err = flush_file(inst.archivo, inst.tag, qid);
 
             if (err != SUCCESS)
             {
@@ -386,7 +399,7 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case DELETE_FILE:
-            err = flush_file(inst.archivo, inst.tag);
+            err = flush_file(inst.archivo, inst.tag, qid);
             if (err != SUCCESS)
                 log_error(logger, "Error en flush implícito de DELETE para %s:%s", inst.archivo, inst.tag);
             

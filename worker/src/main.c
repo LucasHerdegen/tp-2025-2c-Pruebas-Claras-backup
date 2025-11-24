@@ -54,7 +54,7 @@ void iniciar_worker(char* config_file)
     log_info(logger, "IP Master: %s", config_worker.ip_master);
     log_info(logger, "Puerto Master: %s", config_worker.puerto_master);
     log_info(logger, "IP Storage: %s", config_worker.ip_storage);
-    log_info(logger, "Puerto Master: %s", config_worker.puerto_storage);
+    log_info(logger, "Puerto Storage: %s", config_worker.puerto_storage);
     log_info(logger, "Tamaño memoria: %d", config_worker.tam_memoria);
     log_info(logger, "Retardo memoria: %d", config_worker.retardo_memoria);
     log_info(logger, "Algoritmo reemplazo: %s", config_worker.algoritmo_reemplazo);

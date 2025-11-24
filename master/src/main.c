@@ -52,4 +52,7 @@ void iniciar_master(char* config_file)
     lista_exec = list_create();
     lista_exit = list_create();
     lista_workers = list_create();
+
+    sem_init(&sem_cantidad_ready, 0, 0);   // Inicia en 0 (no hay queries)
+    sem_init(&sem_cantidad_workers, 0, 0);
 }
