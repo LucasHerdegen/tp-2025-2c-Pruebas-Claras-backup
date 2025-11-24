@@ -131,20 +131,19 @@ void* planificador_prioridades() {
         if (!encontrado) continue;
 
         Worker* target_worker = NULL;
-        bool es_desalojo = false;
+        // bool es_desalojo = false;
 
         pthread_mutex_lock(&mutex_workers);
         target_worker = buscar_worker_libre();
         pthread_mutex_unlock(&mutex_workers);
         
-        if (target_worker)
-            sem_trywait(&sem_cantidad_workers);
+        if (target_worker) { sem_trywait(&sem_cantidad_workers); }
         else
         {
             target_worker = buscar_victima_desalojo(query->prioridad);
             if (target_worker)
             {
-                es_desalojo = true;
+                // es_desalojo = true;
                 
                 log_info(logger, "## Desalojando Worker %u (Prioridad %u) para ejecutar Query %u (Prioridad %u)", 
                          target_worker->id, target_worker->query_asociada->prioridad, query->qid, query->prioridad);
@@ -589,7 +588,7 @@ void avisar_desconexion_query(int socket_query)
     eliminar_paquete(paquete);
 }
 
-inline Query* seleccionar_query_prioridades()
+Query* seleccionar_query_prioridades()
 {
     return list_get_minimum(lista_ready, comparador_prioridades);
 }

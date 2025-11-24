@@ -79,7 +79,7 @@ void avisar_desconexion_query(int socket_query);
  * @brief Selecciona la Query con mayor prioridad (menor valor numérico) de la lista READY.
  * @return Query* Puntero a la query seleccionada.
  */
-inline Query* seleccionar_query_prioridades();
+Query* seleccionar_query_prioridades();
 
 /**
  * @brief Función comparadora para ordenar/seleccionar Queries por prioridad.
