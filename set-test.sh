@@ -17,7 +17,8 @@ LOG_LEVEL="INFO"
 MASTER_CONFIG="./master/master.config"
 STORAGE_CONFIG="./storage/storage.config"
 SUPERBLOCK_CONFIG="./storage/superblock.config"
-QUERY_CONTROL_CONFIG="./query/query_control.config"
+QUERY_CONTROL_CONFIG="./query_control/query_control.config"
+ALL_CONFIG_PATHS=("$MASTER_CONFIG" "$STORAGE_CONFIG" "$SUPERBLOCK_CONFIG" "$QUERY_CONTROL_CONFIG" "./worker/worker1.config" "./worker/worker2.config" "./worker/worker3.config" "./worker/worker4.config" "./worker/worker5.config" "./worker/worker6.config")
 
 # Colores para los mensajes
 GREEN='\033[0;32m'
@@ -25,8 +26,23 @@ YELLOW='\033[0;33m'
 NC='\033[0m' # No Color
 
 # ==============================================================================
-# BLOQUES DE CONFIGURACIÓN FIJA (Appenders)
+# FUNCIÓN DE LIMPIEZA INICIAL
 # ==============================================================================
+
+# Función para limpiar/crear el archivo antes de escribir
+# Usamos local_config_file como argumento para mantener la compatibilidad
+append_to_file() {
+    local local_config_file=$1
+    shift # Remover el primer argumento (el nombre del archivo)
+    # Usamos > para crear/sobrescribir, luego usamos cat <<EOF para el contenido
+    cat <<EOF > "$local_config_file"
+$@
+EOF
+}
+
+# ------------------------------------------------------------------------------
+# BLOQUES DE CONFIGURACIÓN FIJA (Appenders - Ahora usan Redirección de reemplazo)
+# ------------------------------------------------------------------------------
 
 append_master_fixed_config() {
     cat <<EOF >> "$MASTER_CONFIG"
@@ -59,8 +75,7 @@ EOF
 }
 
 append_query_control_fixed_config() {
-    cat <<EOF >> "$QUERY_CONTROL_CONFIG"
-
+    cat <<EOF > "$QUERY_CONTROL_CONFIG"
 IP_MASTER=$IP_MASTER
 PUERTO_MASTER=$PUERTO_MASTER
 LOG_LEVEL=$LOG_LEVEL
@@ -92,15 +107,22 @@ parse_arguments() {
 }
 
 # ==============================================================================
-# FUNCIONES DE CONFIGURACIÓN POR PRUEBA (Basado en el documento de pruebas)
+# FUNCIONES DE CONFIGURACIÓN POR PRUEBA
 # ==============================================================================
 
 # Prueba 1: Planificación (FIFO y Prioridades/Aging)
 set_planificacion() {
     echo -e "${YELLOW}--- Configurando Prueba: Planificación (Master: $1) ---${NC}"
     local algoritmo="$1"
+    local fresh_start_value="FALSE"
     local worker1_config="./worker/worker1.config"
     local worker2_config="./worker/worker2.config"
+
+    if [ "$algoritmo" == "FIFO" ]; then
+        fresh_start_value="TRUE"
+    else
+        fresh_start_value="FALSE"
+    fi
     
     # ------------------- MASTER CONFIG -------------------
     cat <<EOF > "$MASTER_CONFIG"
@@ -113,7 +135,7 @@ EOF
     cat <<EOF > "$STORAGE_CONFIG"
 RETARDO_OPERACION=250
 RETARDO_ACCESO_BLOQUE=250
-FRESH_START=TRUE
+FRESH_START=$fresh_start_value
 EOF
     append_storage_fixed_config
     
