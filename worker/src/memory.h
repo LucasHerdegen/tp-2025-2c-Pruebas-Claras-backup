@@ -171,7 +171,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
  * @param page_number Número de página lógica a flushear.
  * @return int SUCCESS o código de error.
  */
-int flush_page_to_storage(FileTag* owner, uint32_t page_number);
+int flush_page_to_storage(FileTag* owner, uint32_t page_number, uint32_t qid);
 
 /**
  * @brief Redimensiona la tabla de páginas de un File:Tag.
@@ -225,13 +225,13 @@ int read_page(Page* page, byte* dst, const uint32_t size, const uint32_t offset_
  * @param tag Tag del archivo.
  * @return int SUCCESS o código de error.
  */
-int flush_file(const char* file, const char* tag);
+int flush_file(const char* file, const char* tag, uint32_t qid);
 
 /**
  * @brief Recorre todos los archivos en memoria y flushea aquellos con modificaciones.
  * * Utilizado principalmente ante un desalojo.
  */
-void flush_all_modified_files();
+void flush_all_modified_files(uint32_t);
 
 /**
  * @brief Elimina un File:Tag de la memoria, liberando sus marcos asociados.

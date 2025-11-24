@@ -101,6 +101,8 @@ int main(int argc, char* argv[])
 
                 log_info(logger, "## Ejecutando desde PC: %u", pc);
 
+                list_destroy_and_destroy_elements(master_data, free);
+
                 break;
 
             case DESALOJO:

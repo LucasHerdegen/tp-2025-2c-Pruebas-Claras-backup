@@ -160,7 +160,7 @@ int lru_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
 
     if (victim_owner->paginas[victim_page].modificado)
     {
-        int flush_res = flush_page_to_storage(victim_owner, victim_page);
+        int flush_res = flush_page_to_storage(victim_owner, victim_page, qid);
 
         if (flush_res != 0)
         {
@@ -227,7 +227,7 @@ int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t q
 
                     if (pg->modificado)
                     {
-                        int flush_res = flush_page_to_storage(ft_exam, page_exam);
+                        int flush_res = flush_page_to_storage(ft_exam, page_exam, qid);
                         if (flush_res != SUCCESS)
                         {
                             log_error(logger, "Fallo flush al desalojar por Clock-M");
@@ -457,6 +457,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
 
     t_paquete* paquete = crear_paquete();
     paquete->codigo_operacion = FETCH_PAGE;
+    agregar_a_paquete(paquete, &qid, sizeof(uint32_t));
     agregar_a_paquete(paquete, (char*)file, strlen(file) + 1);
     agregar_a_paquete(paquete, (char*)tag, strlen(tag) + 1);
     agregar_a_paquete(paquete, &page_number, sizeof(uint32_t));
@@ -509,7 +510,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
 }
 
 // flush: escribe la página page_number del owner en Storage
-int flush_page_to_storage(FileTag* owner, uint32_t page_number)
+int flush_page_to_storage(FileTag* owner, uint32_t page_number, uint32_t qid)
 {
     if (!owner) return OWNER_NOT_FOUND;
     if (page_number >= owner->page_count) return MEMORY_INCONSISTENCY;
@@ -521,6 +522,7 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number)
 
     t_paquete* paquete = crear_paquete();
     paquete->codigo_operacion = SWAP_PAGE;
+    agregar_a_paquete(paquete, &qid, sizeof(uint32_t));
     agregar_a_paquete(paquete, owner->file, strlen(owner->file) + 1);
     agregar_a_paquete(paquete, owner->tag, strlen(owner->tag) + 1);
     agregar_a_paquete(paquete, &page_number, sizeof(uint32_t));
@@ -624,72 +626,45 @@ int truncate_file(const char* file, const char* tag, uint32_t size_bytes, uint32
     return SUCCESS;
 }
 
-int flush_file(const char* file, const char* tag)
+int flush_file(const char* file, const char* tag, uint32_t qid)
 {
     if (!file || !tag) return MEMORY_INCONSISTENCY;
 
     FileTag* ft = get_filetag(file, tag);
     if (!ft) return OWNER_NOT_FOUND;
 
-    t_paquete* paquete = crear_paquete();
-    paquete->codigo_operacion = FLUSH;
-
-    agregar_a_paquete(paquete, (void*)file, strlen(file) + 1);
-    agregar_a_paquete(paquete, (void*)tag, strlen(tag) + 1);
-
     uint32_t modified_count = 0;
-    for (uint32_t i = 0; i < ft->page_count; i++)
-        if (ft->paginas[i].modificado) modified_count++;
-    agregar_a_paquete(paquete, &modified_count, sizeof(uint32_t));
+
+    log_info(logger, "Iniciando FLUSH iterativo de %s:%s (Query %u)", file, tag, qid);
 
     for (uint32_t i = 0; i < ft->page_count; i++)
     {
         if (ft->paginas[i].modificado)
         {
-            int frame = ft->paginas[i].frame_number;
-            byte* src = get_frame_ptr(frame);
-            if (!src)
+            if (!ft->paginas[i].presencia || ft->paginas[i].frame_number == -1)
             {
-                eliminar_paquete(paquete);
+                log_warning(logger, "Inconsistencia: Pagina %u figura modificada pero no está en memoria. Saltando.", i);
+                ft->paginas[i].modificado = false; 
+                continue;
+            }
+
+            int res = flush_page_to_storage(ft, i, qid);
+
+            if (res != SUCCESS)
+            {
+                log_error(logger, "Fallo al enviar SWAP_PAGE para la página %u de %s:%s. Abortando FLUSH.", 
+                          i, file, tag);
                 return MEMORY_INCONSISTENCY;
             }
-            
-            agregar_a_paquete(paquete, &i, sizeof(uint32_t));
-            agregar_a_paquete(paquete, src, tam_pagina);
 
             ft->paginas[i].modificado = false;
+
+            modified_count++;
         }
     }
 
-    int res = enviar_paquete(paquete, socket_storage);
-    eliminar_paquete(paquete);
-
-    if (res < 0)
-    {
-        log_error(logger, "Se ha desconectado Storage... Terminando.");
-        exit(EXIT_FAILURE);
-    }
-
-    int cod = recibir_operacion(socket_storage);
-
-    if (cod != FLUSH_RESPONSE)
-    {
-        log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
-        exit(EXIT_FAILURE);
-    }
-
-    t_list* storage_response = recibir_paquete(socket_storage);
-    bool operation_result = *(bool*)list_get(storage_response, 0);
-
-    list_destroy_and_destroy_elements(storage_response, free);
-
-    if (!operation_result)
-    {
-        log_error(logger, "Error: Storage no pudo flushear %s:%s.", file, tag);
-        return MEMORY_INCONSISTENCY;
-    }
-
-    log_info(logger, "FLUSH %s:%s -> %u páginas modificadas", file, tag, modified_count);
+    log_info(logger, "FLUSH %s:%s finalizado -> %u páginas sincronizadas con SWAP_PAGE", 
+             file, tag, modified_count);
 
     return SUCCESS;
 }
@@ -740,7 +715,7 @@ void remove_filetag(char* file, char* tag)
     }
 }
 
-void flush_all_modified_files()
+void flush_all_modified_files(uint32_t qid)
 {
     log_info(logger, "Iniciando flush implícito por desalojo...");
 
@@ -761,7 +736,7 @@ void flush_all_modified_files()
         if (tiene_modificaciones)
         {
             log_info(logger, "Desalojo: Se encontraron modificaciones en %s:%s. Flusheando...", ft->file, ft->tag);
-            flush_file(ft->file, ft->tag);
+            flush_file(ft->file, ft->tag, qid);
         }
     }
     
