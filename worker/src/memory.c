@@ -1,14 +1,14 @@
 #include "memory.h"
 
-byte* memory = NULL; 
+byte *memory = NULL;
 uint32_t cant_paginas = 0;
 uint32_t paginas_libres = 0;
-t_list* file_tags = NULL;
-bool* bitmap = NULL;
+t_list *file_tags = NULL;
+bool *bitmap = NULL;
 static uint64_t access_counter = 0;
 static uint64_t frame_pointer = 0;
 
-int (*algoritmo_remplazo)(FileTag*, uint32_t, uint32_t);
+int (*algoritmo_remplazo)(FileTag *, uint32_t, uint32_t);
 
 void iniciar_memoria_interna(void)
 {
@@ -46,14 +46,13 @@ void iniciar_memoria_interna(void)
 
     if (strcmp(config_worker.algoritmo_reemplazo, "LRU") == 0)
         algoritmo_remplazo = lru_select_victim_frame;
-    else if (strcmp(config_worker.algoritmo_reemplazo, "CLOCK-M"))
+    else if (strcmp(config_worker.algoritmo_reemplazo, "CLOCK-M") == 0)
         algoritmo_remplazo = clock_m_select_victim_frame;
     else
     {
         log_error(logger, "Algoritmo de reemplazo no reconocido.");
         exit(EXIT_FAILURE);
     }
-    
 }
 
 void destruir_memoria_interna()
@@ -62,12 +61,15 @@ void destruir_memoria_interna()
     {
         while (list_size(file_tags) > 0)
         {
-            FileTag* ft = list_remove(file_tags, 0);
+            FileTag *ft = list_remove(file_tags, 0);
             if (ft)
             {
-                if (ft->file) free(ft->file);
-                if (ft->tag) free(ft->tag);
-                if (ft->paginas) free(ft->paginas);
+                if (ft->file)
+                    free(ft->file);
+                if (ft->tag)
+                    free(ft->tag);
+                if (ft->paginas)
+                    free(ft->paginas);
                 free(ft);
             }
         }
@@ -76,15 +78,23 @@ void destruir_memoria_interna()
         file_tags = NULL;
     }
 
-    if (bitmap) { free(bitmap); bitmap = NULL; }
-    if (memory) { free(memory); memory = NULL; }
+    if (bitmap)
+    {
+        free(bitmap);
+        bitmap = NULL;
+    }
+    if (memory)
+    {
+        free(memory);
+        memory = NULL;
+    }
 
     log_info(logger, "Memoria interna liberada.");
 }
 
-byte* get_frame_ptr(int frame_num)
+byte *get_frame_ptr(int frame_num)
 {
-    if (frame_num < 0 || (uint32_t)frame_num >= cant_paginas) 
+    if (frame_num < 0 || (uint32_t)frame_num >= cant_paginas)
         return NULL;
 
     return memory + ((size_t)frame_num * tam_pagina);
@@ -105,17 +115,19 @@ int search_free_frame(void)
     return FREE_FRAME_NOT_FOUND;
 }
 
-int find_owner_of_frame(uint64_t frame, FileTag** out_owner, uint32_t* out_page_index)
+int find_owner_of_frame(uint64_t frame, FileTag **out_owner, uint32_t *out_page_index)
 {
     for (int i = 0; i < list_size(file_tags); ++i)
     {
-        FileTag* ft = (FileTag*)list_get(file_tags, i);
+        FileTag *ft = (FileTag *)list_get(file_tags, i);
         for (uint32_t p = 0; p < ft->page_count; ++p)
         {
             if (ft->paginas[p].presencia && ft->paginas[p].frame_number == frame)
             {
-                if (out_owner) *out_owner = ft;
-                if (out_page_index) *out_page_index = p;
+                if (out_owner)
+                    *out_owner = ft;
+                if (out_page_index)
+                    *out_page_index = p;
                 return OWNER_FOUND;
             }
         }
@@ -124,22 +136,23 @@ int find_owner_of_frame(uint64_t frame, FileTag** out_owner, uint32_t* out_page_
     return OWNER_NOT_FOUND;
 }
 
-int lru_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
+int lru_select_victim_frame(FileTag *ft_owner, uint32_t page_idx, uint32_t qid)
 {
     int free_frame = search_free_frame();
-    if (free_frame != FREE_FRAME_NOT_FOUND) return free_frame;
+    if (free_frame != FREE_FRAME_NOT_FOUND)
+        return free_frame;
 
     uint64_t min_last = UINT64_MAX;
-    FileTag* victim_owner = NULL;
+    FileTag *victim_owner = NULL;
     uint32_t victim_page = 0;
     bool found = false;
 
     for (size_t i = 0; i < list_size(file_tags); ++i)
     {
-        FileTag* ft = (FileTag*)list_get(file_tags, i);
+        FileTag *ft = (FileTag *)list_get(file_tags, i);
         for (uint32_t p = 0; p < ft->page_count; ++p)
         {
-            Page* pg = &ft->paginas[p];
+            Page *pg = &ft->paginas[p];
             if (pg->presencia)
             {
                 if (pg->last_used < min_last)
@@ -153,9 +166,9 @@ int lru_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
         }
     }
 
-    if (!found) 
+    if (!found)
         return FREE_FRAME_NOT_FOUND; // no hay páginas cargadas ??!
-    
+
     int frame = victim_owner->paginas[victim_page].frame_number;
 
     if (victim_owner->paginas[victim_page].modificado)
@@ -167,14 +180,14 @@ int lru_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
             log_error(logger, "flush_page_to_storage falló para %s:%s pag %u", victim_owner->file, victim_owner->tag, victim_page);
             return FREE_FRAME_NOT_FOUND;
         }
-        
+
         victim_owner->paginas[victim_page].modificado = false;
         victim_owner->paginas[victim_page].en_storage = true;
     }
 
     log_info(logger, "## Query %u: Se reemplaza la página %s:%s/%u por la %s:%s/%u",
-        qid, victim_owner->file, victim_owner->tag, victim_page, ft_owner->file, ft_owner->tag, page_idx);
-    
+             qid, victim_owner->file, victim_owner->tag, victim_page, ft_owner->file, ft_owner->tag, page_idx);
+
     // liberar la página del owner
     victim_owner->paginas[victim_page].presencia = false;
     victim_owner->paginas[victim_page].frame_number = -1;
@@ -187,40 +200,41 @@ int lru_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
     return FREE_FRAME_NOT_FOUND;
 }
 
-int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t qid)
+int clock_m_select_victim_frame(FileTag *ft_owner, uint32_t page_idx, uint32_t qid)
 {
     int free_frame = search_free_frame();
-    if (free_frame != FREE_FRAME_NOT_FOUND) return free_frame;
+    if (free_frame != FREE_FRAME_NOT_FOUND)
+        return free_frame;
 
-    for (int paso = 0; paso < 4; paso++) 
+    for (int paso = 0; paso < 4; paso++)
     {
-        for (uint32_t count = 0; count < cant_paginas; count++) 
+        for (uint32_t count = 0; count < cant_paginas; count++)
         {
-            FileTag* ft_exam = NULL;
+            FileTag *ft_exam = NULL;
             uint32_t page_exam = 0;
-            
+
             int owner_status = find_owner_of_frame(frame_pointer, &ft_exam, &page_exam);
 
-            if (owner_status == OWNER_FOUND) 
+            if (owner_status == OWNER_FOUND)
             {
-                Page* pg = &ft_exam->paginas[page_exam];
+                Page *pg = &ft_exam->paginas[page_exam];
                 bool es_victima = false;
 
-                if (paso % 2 == 0) 
+                if (paso % 2 == 0)
                 {
-                    if (!pg->uso && !pg->modificado) 
-                        es_victima = true;   
-                } 
+                    if (!pg->uso && !pg->modificado)
+                        es_victima = true;
+                }
                 else
                 {
-                    if (!pg->uso && pg->modificado) 
+                    if (!pg->uso && pg->modificado)
                         es_victima = true;
-                    
-                    if (pg->uso) 
-                        pg->uso = false;          
+
+                    if (pg->uso)
+                        pg->uso = false;
                 }
 
-                if (es_victima) 
+                if (es_victima)
                 {
                     int frame_victima = frame_pointer;
                     frame_pointer = (frame_pointer + 1) % cant_paginas;
@@ -233,14 +247,13 @@ int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t q
                             log_error(logger, "Fallo flush al desalojar por Clock-M");
                             return FREE_FRAME_NOT_FOUND;
                         }
-                            
-                    
+
                         pg->modificado = false;
                         pg->en_storage = true;
                     }
 
                     log_info(logger, "## Query %u: Se reemplaza la página %s:%s/%u por la %s:%s/%u",
-                        qid, ft_exam->file, ft_exam->tag, page_exam, ft_owner->file, ft_owner->tag, page_idx);
+                             qid, ft_exam->file, ft_exam->tag, page_exam, ft_owner->file, ft_owner->tag, page_idx);
 
                     pg->presencia = false;
                     pg->frame_number = -1;
@@ -259,26 +272,29 @@ int clock_m_select_victim_frame(FileTag* ft_owner, uint32_t page_idx, uint32_t q
     return FREE_FRAME_NOT_FOUND;
 }
 
-FileTag* get_filetag(const char* file, const char* tag)
+FileTag *get_filetag(const char *file, const char *tag)
 {
-    if (!file || !tag) return NULL;
+    if (!file || !tag)
+        return NULL;
 
     for (size_t i = 0; i < list_size(file_tags); ++i)
     {
-        FileTag* ft = (FileTag*)list_get(file_tags, i);
+        FileTag *ft = (FileTag *)list_get(file_tags, i);
         if (ft->file && ft->tag && strcmp(ft->file, file) == 0 && strcmp(ft->tag, tag) == 0)
             return ft;
     }
-    
+
     return NULL;
 }
 
-int crear_filetag(const char* file, const char* tag)
+int crear_filetag(const char *file, const char *tag)
 {
-    if (!file || !tag) return MEMORY_INCONSISTENCY;
+    if (!file || !tag)
+        return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = malloc(sizeof(FileTag));
-    if (!ft) return MEMORY_INCONSISTENCY;
+    FileTag *ft = malloc(sizeof(FileTag));
+    if (!ft)
+        return MEMORY_INCONSISTENCY;
     memset(ft, 0, sizeof(FileTag));
 
     ft->file = strdup(file);
@@ -292,17 +308,17 @@ int crear_filetag(const char* file, const char* tag)
     return SUCCESS;
 }
 
-void page_fault(FileTag* ft, Page* pg, uint32_t page_idx, uint32_t qid)
+void page_fault(FileTag *ft, Page *pg, uint32_t page_idx, uint32_t qid)
 {
-    int frame = algoritmo_remplazo(ft, page_idx, qid); 
-    
+    int frame = algoritmo_remplazo(ft, page_idx, qid);
+
     if (frame == FREE_FRAME_NOT_FOUND)
     {
         log_error(logger, "No hay frames disponibles ni se pudo reemplazar");
         return;
     }
 
-    byte* dst = get_frame_ptr(frame);
+    byte *dst = get_frame_ptr(frame);
 
     if (!pg->en_storage)
         memset(dst, 0, tam_pagina);
@@ -324,15 +340,15 @@ void page_fault(FileTag* ft, Page* pg, uint32_t page_idx, uint32_t qid)
     pg->last_used = ++access_counter;
 
     log_info(logger,
-        "## Query %u: Se asigna el Marco: %d a la Página: %u perteneciente al - File: %s - Tag: %s",
-        qid, frame, page_idx, ft->file, ft->tag);
+             "## Query %u: Se asigna el Marco: %d a la Página: %u perteneciente al - File: %s - Tag: %s",
+             qid, frame, page_idx, ft->file, ft->tag);
 }
 
-int write_page(Page* page, const byte* buffer, const uint32_t size, const uint32_t offset_in_page)
+int write_page(Page *page, const byte *buffer, const uint32_t size, const uint32_t offset_in_page)
 {
     usleep(config_worker.retardo_memoria * 1000);
 
-    byte* frame_ptr = get_frame_ptr(page->frame_number);
+    byte *frame_ptr = get_frame_ptr(page->frame_number);
 
     if (!frame_ptr)
         return MEMORY_INCONSISTENCY;
@@ -345,30 +361,31 @@ int write_page(Page* page, const byte* buffer, const uint32_t size, const uint32
     return SUCCESS;
 }
 
-int read_page(Page* page, byte* dst, const uint32_t size, const uint32_t offset_in_page)
+int read_page(Page *page, byte *dst, const uint32_t size, const uint32_t offset_in_page)
 {
     usleep(config_worker.retardo_memoria * 1000);
 
-    byte* frame_ptr = get_frame_ptr(page->frame_number);
-    
+    byte *frame_ptr = get_frame_ptr(page->frame_number);
+
     if (!frame_ptr)
         return MEMORY_INCONSISTENCY;
-    
+
     memcpy(dst, frame_ptr + offset_in_page, size);
-    
+
     page->uso = true;
     page->last_used = ++access_counter;
-    
+
     return 0;
 }
 
-
-int write_file(const char* file, const char* tag, uint32_t dir_base, const void* buffer, uint32_t buffer_size, uint32_t qid)
+int write_file(const char *file, const char *tag, uint32_t dir_base, const void *buffer, uint32_t buffer_size, uint32_t qid)
 {
-    if (!file || !tag || !buffer) return MEMORY_INCONSISTENCY;
+    if (!file || !tag || !buffer)
+        return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
-    if (!ft) return FILE_NOT_FOUND;
+    FileTag *ft = get_filetag(file, tag);
+    if (!ft)
+        return FILE_NOT_FOUND;
 
     uint64_t end = (uint64_t)dir_base + buffer_size;
     if (end > ft->size_bytes)
@@ -378,24 +395,25 @@ int write_file(const char* file, const char* tag, uint32_t dir_base, const void*
         return MEMORY_INCONSISTENCY;
     }
 
-    const byte* src = (const byte*)buffer;
+    const byte *src = (const byte *)buffer;
     uint32_t remaining = buffer_size;
     uint32_t logical_offset = dir_base;
 
-    while (remaining > 0) 
+    while (remaining > 0)
     {
         uint32_t page_idx = logical_offset / tam_pagina;
         uint32_t offset_in_page = logical_offset % tam_pagina;
         uint32_t can_write = (uint32_t)tam_pagina - offset_in_page;
-        if (can_write > remaining) can_write = remaining;
+        if (can_write > remaining)
+            can_write = remaining;
 
-        Page* pg = &ft->paginas[page_idx];
+        Page *pg = &ft->paginas[page_idx];
 
         // Si no está en memoria, cargar/asignar frame
         if (!pg->presencia)
             page_fault(ft, pg, page_idx, qid);
-        
-        write_page(pg, src, can_write, offset_in_page); 
+
+        write_page(pg, src, can_write, offset_in_page);
 
         src += can_write;
         remaining -= can_write;
@@ -406,12 +424,14 @@ int write_file(const char* file, const char* tag, uint32_t dir_base, const void*
     return SUCCESS;
 }
 
-int read_file(const char* file, const char* tag, uint32_t dir_base, char* out_buffer, uint32_t buffer_size, uint32_t qid)
+int read_file(const char *file, const char *tag, uint32_t dir_base, char *out_buffer, uint32_t buffer_size, uint32_t qid)
 {
-    if (!file || !tag || !out_buffer) return MEMORY_INCONSISTENCY;
+    if (!file || !tag || !out_buffer)
+        return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
-    if (!ft) return FILE_NOT_FOUND;
+    FileTag *ft = get_filetag(file, tag);
+    if (!ft)
+        return FILE_NOT_FOUND;
 
     uint64_t end = (uint64_t)dir_base + buffer_size;
     if (end > ft->size_bytes)
@@ -421,7 +441,7 @@ int read_file(const char* file, const char* tag, uint32_t dir_base, char* out_bu
         return MEMORY_INCONSISTENCY;
     }
 
-    byte* dst = (byte*)out_buffer;
+    byte *dst = (byte *)out_buffer;
     uint32_t remaining = buffer_size;
     uint32_t logical_offset = dir_base;
 
@@ -430,12 +450,12 @@ int read_file(const char* file, const char* tag, uint32_t dir_base, char* out_bu
         uint32_t page_idx = logical_offset / tam_pagina;
         uint32_t offset_in_page = logical_offset % tam_pagina;
         uint32_t can_read = (uint32_t)tam_pagina - offset_in_page;
-        if (can_read > remaining) can_read = remaining;
+        if (can_read > remaining)
+            can_read = remaining;
 
-        Page* pg = &ft->paginas[page_idx];
+        Page *pg = &ft->paginas[page_idx];
         if (!pg->presencia)
             page_fault(ft, pg, page_idx, qid);
-        
 
         read_page(pg, dst, can_read, offset_in_page);
 
@@ -449,16 +469,17 @@ int read_file(const char* file, const char* tag, uint32_t dir_base, char* out_bu
 }
 
 // fetch: trae una página (page_number) desde Storage y la copia en dest_frame (tam_pagina bytes).
-int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_number, byte* dest_frame, int frame_num, uint32_t qid)
+int fetch_page_from_storage(const char *file, const char *tag, uint32_t page_number, byte *dest_frame, int frame_num, uint32_t qid)
 {
-    if (!file || !tag || !dest_frame) return MEMORY_INCONSISTENCY;
+    if (!file || !tag || !dest_frame)
+        return MEMORY_INCONSISTENCY;
 
     log_info(logger, "## Memoria Miss - File: %s Tag: %s Pagina: %u", file, tag, page_number);
 
-    t_paquete* paquete = crear_paquete();
+    t_paquete *paquete = crear_paquete();
     paquete->codigo_operacion = FETCH_PAGE;
-    agregar_a_paquete(paquete, (char*)file, strlen(file) + 1);
-    agregar_a_paquete(paquete, (char*)tag, strlen(tag) + 1);
+    agregar_a_paquete(paquete, (char *)file, strlen(file) + 1);
+    agregar_a_paquete(paquete, (char *)tag, strlen(tag) + 1);
     agregar_a_paquete(paquete, &page_number, sizeof(uint32_t));
 
     int res = enviar_paquete(paquete, socket_storage);
@@ -490,7 +511,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
         return MEMORY_INCONSISTENCY;
     }
 
-    t_list* respuesta = recibir_paquete(socket_storage);
+    t_list *respuesta = recibir_paquete(socket_storage);
     if (list_size(respuesta) < 1)
     {
         list_destroy_and_destroy_elements(respuesta, free);
@@ -498,34 +519,38 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
         return MEMORY_INCONSISTENCY;
     }
 
-    void* data = list_get(respuesta, 0);
+    void *data = list_get(respuesta, 0);
     memcpy(dest_frame, data, tam_pagina);
     list_destroy_and_destroy_elements(respuesta, free);
 
     log_info(logger, "## Query %u: - Memoria Add - File: %s - Tag: %s - Pagina: %u - Marco: %d",
-        qid, file, tag, page_number, frame_num);
-    
+             qid, file, tag, page_number, frame_num);
+
     return SUCCESS;
 }
 
 // flush: escribe la página page_number del owner en Storage
-int flush_page_to_storage(FileTag* owner, uint32_t page_number)
+int flush_page_to_storage(FileTag *owner, uint32_t page_number)
 {
-    if (!owner) return OWNER_NOT_FOUND;
-    if (page_number >= owner->page_count) return MEMORY_INCONSISTENCY;
+    if (!owner)
+        return OWNER_NOT_FOUND;
+    if (page_number >= owner->page_count)
+        return MEMORY_INCONSISTENCY;
     int frame = owner->paginas[page_number].frame_number;
-    if (frame < 0) return MEMORY_INCONSISTENCY;
+    if (frame < 0)
+        return MEMORY_INCONSISTENCY;
 
-    byte* src = get_frame_ptr(frame);
-    if (!src) return MEMORY_INCONSISTENCY;
+    byte *src = get_frame_ptr(frame);
+    if (!src)
+        return MEMORY_INCONSISTENCY;
 
-    t_paquete* paquete = crear_paquete();
+    t_paquete *paquete = crear_paquete();
     paquete->codigo_operacion = SWAP_PAGE;
     agregar_a_paquete(paquete, owner->file, strlen(owner->file) + 1);
     agregar_a_paquete(paquete, owner->tag, strlen(owner->tag) + 1);
     agregar_a_paquete(paquete, &page_number, sizeof(uint32_t));
     agregar_a_paquete(paquete, src, tam_pagina);
-    
+
     int res = enviar_paquete(paquete, socket_storage);
     eliminar_paquete(paquete);
 
@@ -543,33 +568,34 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number)
         exit(EXIT_FAILURE);
     }
 
-    t_list* storage_response = recibir_paquete(socket_storage);
-    bool operation_result = *(bool*)list_get(storage_response, 0);
+    t_list *storage_response = recibir_paquete(socket_storage);
+    bool operation_result = *(bool *)list_get(storage_response, 0);
 
     list_destroy_and_destroy_elements(storage_response, free);
 
     if (!operation_result)
     {
         log_error(logger, "Error: Storage no pudo guardar la página %u de %s:%s.",
-            page_number, owner->file, owner->tag);
+                  page_number, owner->file, owner->tag);
         return MEMORY_INCONSISTENCY;
     }
 
     owner->paginas[page_number].en_storage = true;
 
     log_info(logger, "Bloque fisico reservado/escrito (flush) - File: %s Tag: %s Pag: %u",
-        owner->file, owner->tag, page_number);
+             owner->file, owner->tag, page_number);
 
     return SUCCESS;
 }
 
-
-int truncate_file(const char* file, const char* tag, uint32_t size_bytes, uint32_t qid)
+int truncate_file(const char *file, const char *tag, uint32_t size_bytes, uint32_t qid)
 {
-    if (!file || !tag) return MEMORY_INCONSISTENCY;
+    if (!file || !tag)
+        return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
-    if (!ft) return OWNER_NOT_FOUND;
+    FileTag *ft = get_filetag(file, tag);
+    if (!ft)
+        return OWNER_NOT_FOUND;
 
     uint32_t new_pages = (size_bytes == 0) ? 0 : (size_bytes + tam_pagina - 1) / tam_pagina;
 
@@ -577,7 +603,8 @@ int truncate_file(const char* file, const char* tag, uint32_t size_bytes, uint32
     if (new_pages > ft->page_count)
     {
         ft->paginas = realloc(ft->paginas, new_pages * sizeof(Page));
-        if (!ft->paginas) return MEMORY_INCONSISTENCY;
+        if (!ft->paginas)
+            return MEMORY_INCONSISTENCY;
 
         for (uint32_t p = ft->page_count; p < new_pages; ++p)
         {
@@ -590,32 +617,32 @@ int truncate_file(const char* file, const char* tag, uint32_t size_bytes, uint32
         }
 
         log_info(logger, "truncate_file: %s:%s crece de %u -> %u páginas",
-            file, tag, ft->page_count, new_pages);
+                 file, tag, ft->page_count, new_pages);
     }
     /* Reducción */
     else if (new_pages < ft->page_count)
     {
         for (uint32_t p = new_pages; p < ft->page_count; ++p)
         {
-            Page* pg = &ft->paginas[p];
+            Page *pg = &ft->paginas[p];
             if (pg->presencia && pg->frame_number >= 0)
             {
                 if (pg->modificado)
                     log_info(logger, "Truncate: Descartando pagina modificada %u de %s:%s",
-                    p, ft->file, ft->tag);
+                             p, ft->file, ft->tag);
 
                 bitmap[pg->frame_number] = false;
                 paginas_libres++;
 
                 log_info(logger, "## Query %u: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
-                    qid, pg->frame_number, ft->file, ft->tag);
+                         qid, pg->frame_number, ft->file, ft->tag);
             }
         }
 
         ft->paginas = realloc(ft->paginas, new_pages * sizeof(Page));
 
         log_info(logger, "truncate_file: %s:%s se reduce de %u -> %u páginas",
-            file, tag, ft->page_count, new_pages);
+                 file, tag, ft->page_count, new_pages);
     }
 
     ft->page_count = new_pages;
@@ -624,22 +651,25 @@ int truncate_file(const char* file, const char* tag, uint32_t size_bytes, uint32
     return SUCCESS;
 }
 
-int flush_file(const char* file, const char* tag)
+int flush_file(const char *file, const char *tag)
 {
-    if (!file || !tag) return MEMORY_INCONSISTENCY;
+    if (!file || !tag)
+        return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
-    if (!ft) return OWNER_NOT_FOUND;
+    FileTag *ft = get_filetag(file, tag);
+    if (!ft)
+        return OWNER_NOT_FOUND;
 
-    t_paquete* paquete = crear_paquete();
+    t_paquete *paquete = crear_paquete();
     paquete->codigo_operacion = FLUSH;
 
-    agregar_a_paquete(paquete, (void*)file, strlen(file) + 1);
-    agregar_a_paquete(paquete, (void*)tag, strlen(tag) + 1);
+    agregar_a_paquete(paquete, (void *)file, strlen(file) + 1);
+    agregar_a_paquete(paquete, (void *)tag, strlen(tag) + 1);
 
     uint32_t modified_count = 0;
     for (uint32_t i = 0; i < ft->page_count; i++)
-        if (ft->paginas[i].modificado) modified_count++;
+        if (ft->paginas[i].modificado)
+            modified_count++;
     agregar_a_paquete(paquete, &modified_count, sizeof(uint32_t));
 
     for (uint32_t i = 0; i < ft->page_count; i++)
@@ -647,13 +677,13 @@ int flush_file(const char* file, const char* tag)
         if (ft->paginas[i].modificado)
         {
             int frame = ft->paginas[i].frame_number;
-            byte* src = get_frame_ptr(frame);
+            byte *src = get_frame_ptr(frame);
             if (!src)
             {
                 eliminar_paquete(paquete);
                 return MEMORY_INCONSISTENCY;
             }
-            
+
             agregar_a_paquete(paquete, &i, sizeof(uint32_t));
             agregar_a_paquete(paquete, src, tam_pagina);
 
@@ -678,8 +708,8 @@ int flush_file(const char* file, const char* tag)
         exit(EXIT_FAILURE);
     }
 
-    t_list* storage_response = recibir_paquete(socket_storage);
-    bool operation_result = *(bool*)list_get(storage_response, 0);
+    t_list *storage_response = recibir_paquete(socket_storage);
+    bool operation_result = *(bool *)list_get(storage_response, 0);
 
     list_destroy_and_destroy_elements(storage_response, free);
 
@@ -694,16 +724,18 @@ int flush_file(const char* file, const char* tag)
     return SUCCESS;
 }
 
-int delete_filetag(char* file, char* tag, uint32_t qid)
+int delete_filetag(char *file, char *tag, uint32_t qid)
 {
-    if (!file || !tag) return MEMORY_INCONSISTENCY;
+    if (!file || !tag)
+        return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
-    if (!ft) return OWNER_NOT_FOUND;
+    FileTag *ft = get_filetag(file, tag);
+    if (!ft)
+        return OWNER_NOT_FOUND;
 
     for (uint32_t i = 0; i < ft->page_count; i++)
     {
-        Page* pg = &ft->paginas[i];
+        Page *pg = &ft->paginas[i];
 
         if (pg && pg->frame_number >= 0)
         {
@@ -711,32 +743,37 @@ int delete_filetag(char* file, char* tag, uint32_t qid)
             paginas_libres++;
 
             log_info(logger, "## Query %u: Se libera el Marco: %d perteneciente al - File: %s - Tag: %s",
-                    qid, pg->frame_number, ft->file, ft->tag);
+                     qid, pg->frame_number, ft->file, ft->tag);
         }
     }
 
     remove_filetag(file, tag);
 
-    if (ft->paginas) free(ft->paginas);
-    if (ft->file) free(ft->file);
-    if(ft->tag) free(ft->tag);
-    if (ft) free(ft);
+    if (ft->paginas)
+        free(ft->paginas);
+    if (ft->file)
+        free(ft->file);
+    if (ft->tag)
+        free(ft->tag);
+    if (ft)
+        free(ft);
 
     return SUCCESS;
 }
 
-void remove_filetag(char* file, char* tag)
+void remove_filetag(char *file, char *tag)
 {
-    if (!file || !tag) return;
+    if (!file || !tag)
+        return;
 
     for (size_t i = 0; i < list_size(file_tags); ++i)
     {
-        FileTag* ft = (FileTag*)list_get(file_tags, i);
+        FileTag *ft = (FileTag *)list_get(file_tags, i);
         if (ft->file && ft->tag && strcmp(ft->file, file) == 0 && strcmp(ft->tag, tag) == 0)
         {
             list_remove(file_tags, i);
             return;
-        }       
+        }
     }
 }
 
@@ -746,7 +783,7 @@ void flush_all_modified_files()
 
     for (int i = 0; i < list_size(file_tags); i++)
     {
-        FileTag* ft = (FileTag*)list_get(file_tags, i);
+        FileTag *ft = (FileTag *)list_get(file_tags, i);
         bool tiene_modificaciones = false;
 
         for (uint32_t p = 0; p < ft->page_count; p++)
@@ -764,6 +801,6 @@ void flush_all_modified_files()
             flush_file(ft->file, ft->tag);
         }
     }
-    
+
     log_info(logger, "Flush implícito por desalojo finalizado.");
 }
