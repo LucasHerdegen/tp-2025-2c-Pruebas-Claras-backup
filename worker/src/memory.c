@@ -367,7 +367,7 @@ int write_file(const char* file, const char* tag, uint32_t dir_base, const void*
 {
     if (!file || !tag || !buffer) return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
+    FileTag* ft = get_or_recover_filetag(file, tag, qid);
     if (!ft) return FILE_NOT_FOUND;
 
     uint64_t end = (uint64_t)dir_base + buffer_size;
@@ -410,7 +410,7 @@ int read_file(const char* file, const char* tag, uint32_t dir_base, char* out_bu
 {
     if (!file || !tag || !out_buffer) return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
+    FileTag* ft = get_or_recover_filetag(file, tag, qid);
     if (!ft) return FILE_NOT_FOUND;
 
     uint64_t end = (uint64_t)dir_base + buffer_size;
@@ -485,7 +485,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
         return MEMORY_INCONSISTENCY;
     }
 
-    if (cod != PAGE_FOUND)
+    if (cod != FETCH_PAGE_RESPONSE)
     {
         log_warning(logger, "fetch_page: codigo inesperado de parte de Storage: %d", cod);
         return MEMORY_INCONSISTENCY;
@@ -570,7 +570,7 @@ int truncate_file(const char* file, const char* tag, uint32_t size_bytes, uint32
 {
     if (!file || !tag) return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
+    FileTag* ft = get_or_recover_filetag(file, tag, qid);
     if (!ft) return OWNER_NOT_FOUND;
 
     uint32_t new_pages = (size_bytes == 0) ? 0 : (size_bytes + tam_pagina - 1) / tam_pagina;
@@ -630,7 +630,7 @@ int flush_file(const char* file, const char* tag, uint32_t qid)
 {
     if (!file || !tag) return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
+    FileTag* ft = get_or_recover_filetag(file, tag, qid);
     if (!ft) return OWNER_NOT_FOUND;
 
     uint32_t modified_count = 0;
@@ -673,7 +673,7 @@ int delete_filetag(char* file, char* tag, uint32_t qid)
 {
     if (!file || !tag) return MEMORY_INCONSISTENCY;
 
-    FileTag* ft = get_filetag(file, tag);
+    FileTag* ft = get_or_recover_filetag(file, tag, qid);
     if (!ft) return OWNER_NOT_FOUND;
 
     for (uint32_t i = 0; i < ft->page_count; i++)
@@ -741,4 +741,62 @@ void flush_all_modified_files(uint32_t qid)
     }
     
     log_info(logger, "Flush implícito por desalojo finalizado.");
+}
+
+int recuperar_filetag_de_storage(char* file, char* tag, uint32_t qid)
+{
+    t_paquete* paquete = crear_paquete();
+    paquete->codigo_operacion = FILESYSTEM_CHECK;
+    agregar_a_paquete(paquete, &qid, sizeof(uint32_t));
+    agregar_a_paquete(paquete, file, strlen(file) + 1);
+    agregar_a_paquete(paquete, tag, strlen(tag) + 1);
+    
+    enviar_paquete(paquete, socket_storage);
+    eliminar_paquete(paquete);
+
+    int cod_op = recibir_operacion(socket_storage);
+    if (cod_op != FILESYSTEM_CHECK_RESPONSE)
+    {
+        log_error(logger, "Error de protocolo al recuperar FileTag");
+        return MEMORY_INCONSISTENCY;
+    }
+
+    t_list* data = recibir_paquete(socket_storage);
+    bool existe = *(bool*)list_get(data, 0);
+    uint32_t size = *(uint32_t*)list_get(data, 1);
+    list_destroy_and_destroy_elements(data, free);
+
+    if (!existe) return FILE_NOT_FOUND;
+
+    log_info(logger, "## Recuperando contexto de %s:%s (Size: %u) desde Storage", file, tag, size);
+
+    crear_filetag(file, tag);
+    FileTag* ft = get_filetag(file, tag);
+    uint32_t cant_paginas = (size == 0) ? 0 : (size + tam_pagina - 1) / tam_pagina;
+    ft->size_bytes = size;
+    ft->page_count = cant_paginas;
+    ft->paginas = malloc(sizeof(Page) * cant_paginas);
+
+    for (int i = 0; i < cant_paginas; i++)
+    {
+        ft->paginas[i].presencia = false;
+        ft->paginas[i].frame_number = -1;
+        ft->paginas[i].modificado = false;
+        ft->paginas[i].uso = false;
+        ft->paginas[i].en_storage = true; 
+    }
+
+    return SUCCESS;
+}
+
+FileTag* get_or_recover_filetag(const char* file, const char* tag, uint32_t qid)
+{
+    FileTag* ft = get_filetag(file, tag);
+
+    if (ft) return ft;
+
+    int res = recuperar_filetag_de_storage((char*)file, (char*)tag, qid);
+    if (res == SUCCESS) return get_filetag(file, tag);
+    
+    return NULL;
 }

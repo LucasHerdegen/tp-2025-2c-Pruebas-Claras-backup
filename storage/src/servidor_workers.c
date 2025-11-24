@@ -330,6 +330,29 @@ static t_paquete *trigger_operaciones(op_code_worker_storage op, t_list *data, W
 
         break;
     }
+    case FILESYSTEM_CHECK:
+    {
+        char* file = list_get(data, 1);
+        char* tag = list_get(data, 2);
+        
+        bool existe = false;
+        uint32_t size = 0;
+
+        pthread_mutex_lock(&mutex_filesystem_ops);
+        obtener_info_filetag(file, tag, &existe, &size);
+        pthread_mutex_unlock(&mutex_filesystem_ops);
+
+        res_paquete->codigo_operacion = FILESYSTEM_CHECK_RESPONSE;
+        agregar_a_paquete(res_paquete, &existe, sizeof(bool));
+        agregar_a_paquete(res_paquete, &size, sizeof(uint32_t));
+
+        if (existe) 
+            log_info(logger, "##%d - FILESYSTEM_CHECK %s:%s -> EXISTE (Size: %u)", query_id, file, tag, size);
+        else 
+            log_info(logger, "##%d - FILESYSTEM_CHECK %s:%s -> NO EXISTE", query_id, file, tag);
+
+        break;
+    }
     default:
         log_warning(logger, "Operación desconocida recibida del worker '%d': %d", worker->id, op);
         break;

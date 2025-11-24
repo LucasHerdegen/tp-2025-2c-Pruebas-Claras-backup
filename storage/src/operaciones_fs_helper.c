@@ -253,3 +253,25 @@ int copiar_archivo(const char *origen, const char *destino)
     fclose(f_destino);
     return 0;
 }
+
+void obtener_info_filetag(char* file_name, char* tag, bool* existe, uint32_t* size)
+{
+    *existe = existe_file_tag(file_name, tag);
+    *size = 0;
+
+    if (*existe)
+    {
+        METADATA* metadata = cargar_metadata(file_name, tag);
+        
+        if (metadata != NULL)
+        {
+            *size = (uint32_t)metadata->tamanio;
+            destruir_metadata(metadata);
+        }
+        else
+        {
+            log_error(logger, "Error: Existe el file %s:%s pero falló cargar_metadata jijo", file_name, tag);
+            *existe = false;
+        }
+    }
+}

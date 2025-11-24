@@ -2,6 +2,7 @@
 #define OPERACIONES_FS_HELPER_H_
 
 #include "global.h"
+#include "metadata_handler.h"
 #include <math.h>
 #include <commons/config.h>
 #include <commons/string.h>
@@ -34,5 +35,7 @@ char *generar_nombre_bloque(int id_bloque_fisico);
 void agregar_linea_al_indice_en_disco(char *hash, char *nombre_bloque);
 
 int copiar_archivo(const char *origen, const char *destino);
+
+void obtener_info_filetag(char* file_name, char* tag, bool* existe, uint32_t* size);
 
 #endif

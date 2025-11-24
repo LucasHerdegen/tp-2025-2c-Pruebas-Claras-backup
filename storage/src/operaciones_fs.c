@@ -326,8 +326,6 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag, uint32_t query_id)
 
         void *contenido = leer_contenido_bloque_fisico(id_bloque_fisico_actual);
 
-        usleep(config_storage.retardo_acceso_a_bloque * 1000);
-
         char *hash = crypto_md5(contenido, super_block.block_size);
         free(contenido);
 
