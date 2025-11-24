@@ -32,8 +32,6 @@ char* fetchear_proxima_instruccion(char* path, uint32_t pc)
 
     fclose(archivo_query);
 
-    usleep(config_worker.retardo_memoria * 1000);
-
     return buffer;
 }
 
@@ -237,7 +235,6 @@ void execute(Instruccion inst, uint32_t qid)
 
         case WRITE_FILE:         
             err = write_file(inst.archivo, inst.tag, inst.dir_base, inst.contenido, strlen(inst.contenido), qid);
-            usleep(config_worker.retardo_memoria * 1000);
             
             if (err != SUCCESS)
             {
@@ -256,7 +253,6 @@ void execute(Instruccion inst, uint32_t qid)
             char* buffer = malloc(inst.tamanio);
 
             err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio, qid);
-            usleep(config_worker.retardo_memoria * 1000);
 
             if (err != SUCCESS)
             {
@@ -390,6 +386,10 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case DELETE_FILE:
+            err = flush_file(inst.archivo, inst.tag);
+            if (err != SUCCESS)
+                log_error(logger, "Error en flush implícito de DELETE para %s:%s", inst.archivo, inst.tag);
+            
             paquete->codigo_operacion = DELETE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
