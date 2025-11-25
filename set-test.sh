@@ -232,7 +232,7 @@ EOF
 
     # ------------------- SUPERBLOCK CONFIG -------------------
     cat <<EOF > "$SUPERBLOCK_CONFIG"
-FS_SIZE=4096
+FS_SIZE=65536
 BLOCK_SIZE=16
 EOF
     

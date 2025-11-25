@@ -30,7 +30,7 @@ static char *respuesta_op_to_string(RespuestaOperacionFS cod_op)
         return "Espacio insuficiente";
         break;
     case ESCRITURA_NO_PERMITIDA:
-        return "Escritura no permitida en el File:Tag especificado";
+        return "Escritura no permitida en el File:Tag especificado (COMMITED)";
         break;
     case LECTURA_O_ESCRITURA_FUERA_DE_LIMITE:
         return "Lectura o escritura fuera de los límites del File:Tag";
