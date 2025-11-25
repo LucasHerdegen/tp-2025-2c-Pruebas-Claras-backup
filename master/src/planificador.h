@@ -14,13 +14,13 @@ void iniciar_planificador();
 
 /// @brief Hilo principal de planificación FIFO. Asigna Queries a Workers por orden de llegada.
 /// @return NULL
-void* planificador_fifo();
+void* planificador_fifo(void*);
 
 /** * @brief Hilo principal de planificación por Prioridades.
  * Selecciona la Query de mayor prioridad y gestiona desalojos si es necesario.
  * @return NULL
  */
-void* planificador_prioridades();
+void* planificador_prioridades(void*);
 
 /**
  * @brief Busca el primer Worker que no esté ocupado en la lista global.

@@ -45,7 +45,7 @@ void iniciar_planificador()
     }
 }
 
-void* planificador_fifo()
+void* planificador_fifo(void*)
 {
     while (true)
     {
@@ -99,7 +99,7 @@ void* planificador_fifo()
     return NULL;
 }
 
-void* planificador_prioridades() {
+void* planificador_prioridades(void*) {
     while (true)
     {
         sem_wait(&sem_cantidad_ready);

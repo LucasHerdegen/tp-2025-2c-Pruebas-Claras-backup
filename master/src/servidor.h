@@ -15,7 +15,7 @@ void iniciar_servidor_qw();
  * Acepta conexiones entrantes y delega el handshake según el cliente (Worker o Query Control).
  * @return NULL
  */
-void* servidor_qw();
+void* servidor_qw(void*);
 
 /**
  * @brief Gestiona el handshake inicial de un Query Control (canal de escucha).

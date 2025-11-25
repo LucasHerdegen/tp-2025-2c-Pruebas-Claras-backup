@@ -14,7 +14,7 @@ void iniciar_servidor_qw()
     pthread_detach(hilo_servidor);
 }
 
-void* servidor_qw()
+void* servidor_qw(void*)
 {
     int socket_servidor = iniciar_servidor(config_master.puerto_escucha);
 
