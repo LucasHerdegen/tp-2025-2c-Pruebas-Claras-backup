@@ -3,7 +3,6 @@
 
 #include "main.h"
 
-void lanzar_servidor_workers();
-
+pthread_t lanzar_servidor_workers();
 
 #endif // SERVIDOR_WORKERS_H

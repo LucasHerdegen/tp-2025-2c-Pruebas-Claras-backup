@@ -36,6 +36,8 @@ void agregar_linea_al_indice_en_disco(char *hash, char *nombre_bloque);
 
 int copiar_archivo(const char *origen, const char *destino);
 
-void obtener_info_filetag(char* file_name, char* tag, bool* existe, uint32_t* size);
+void obtener_info_filetag(char *file_name, char *tag, bool *existe, uint32_t *size);
+
+pthread_mutex_t *obtener_mutex_de_file_tag(char *file_name, char *tag);
 
 #endif

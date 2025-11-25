@@ -254,15 +254,18 @@ int copiar_archivo(const char *origen, const char *destino)
     return 0;
 }
 
-void obtener_info_filetag(char* file_name, char* tag, bool* existe, uint32_t* size)
+void obtener_info_filetag(char *file_name, char *tag, bool *existe, uint32_t *size)
 {
+    pthread_mutex_t *mutex_file = obtener_mutex_de_file_tag(file_name, tag);
+    pthread_mutex_lock(mutex_file);
+
     *existe = existe_file_tag(file_name, tag);
     *size = 0;
 
     if (*existe)
     {
-        METADATA* metadata = cargar_metadata(file_name, tag);
-        
+        METADATA *metadata = cargar_metadata(file_name, tag);
+
         if (metadata != NULL)
         {
             *size = (uint32_t)metadata->tamanio;
@@ -274,4 +277,27 @@ void obtener_info_filetag(char* file_name, char* tag, bool* existe, uint32_t* si
             *existe = false;
         }
     }
+    pthread_mutex_unlock(mutex_file);
+}
+
+pthread_mutex_t *obtener_mutex_de_file_tag(char *file_name, char *tag)
+{
+    char *key = string_from_format("%s:%s", file_name, tag);
+
+    pthread_mutex_lock(&mutex_lock_manager);
+
+    pthread_mutex_t *mutex_file_tag = dictionary_get(diccionario_mutex_file_tag, key);
+
+    if (mutex_file_tag == NULL)
+    {
+        mutex_file_tag = malloc(sizeof(pthread_mutex_t));
+        pthread_mutex_init(mutex_file_tag, NULL);
+        dictionary_put(diccionario_mutex_file_tag, key, mutex_file_tag);
+    }
+
+    pthread_mutex_unlock(&mutex_lock_manager);
+
+    free(key);
+
+    return mutex_file_tag;
 }
