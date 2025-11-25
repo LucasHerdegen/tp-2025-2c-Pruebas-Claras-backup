@@ -808,3 +808,24 @@ FileTag* get_or_recover_filetag(const char* file, const char* tag, uint32_t qid)
     
     return NULL;
 }
+
+int tag_file(const char* file, const char* tag, const char* file_destino, const char* tag_destino, uint32_t qid)
+{
+    int res = crear_filetag(file_destino, tag_destino);
+    if (res != SUCCESS)
+    {
+        log_error(logger, "Error: no se pudo encontrar %s:%s.", file, tag);
+        return MEMORY_INCONSISTENCY;
+    }
+
+    FileTag* ft = get_or_recover_filetag(file, tag, qid);
+    FileTag* ft_nuevo = get_or_recover_filetag(file_destino, tag_destino, qid);
+
+    if (!ft || !ft_nuevo) return MEMORY_INCONSISTENCY;
+
+    ft_nuevo->paginas = ft->paginas;
+    ft_nuevo->page_count = ft->page_count;
+    ft_nuevo->size_bytes = ft->size_bytes;
+
+    return SUCCESS;
+}

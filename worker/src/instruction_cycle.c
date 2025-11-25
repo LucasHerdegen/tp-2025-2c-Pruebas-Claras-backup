@@ -356,8 +356,7 @@ void execute(Instruccion inst, uint32_t qid)
                 return;
             }
 
-            err = crear_filetag(inst.archivo_destino, inst.tag_destino);
-
+            err = tag_file(inst.archivo, inst.tag, inst.archivo_destino, inst.tag_destino, qid);
             if (err != SUCCESS)
             {
                 log_error(logger, "Ocurrio un error a la hora de crear la estructura administrativa para el TAG destino");

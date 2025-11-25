@@ -269,4 +269,15 @@ int recuperar_filetag_de_storage(char* file, char* tag, uint32_t qid);
  */
 FileTag* get_or_recover_filetag(const char* file, const char* tag, uint32_t qid);
 
+/**
+ * @brief Crea un nuevo FileTag a partir de uno ya existente. El nuevo FileTag apuntará a las mismas que el original.
+ * @param file Archivo original.
+ * @param tag Tag original.
+ * @param file_destino Archivo destino creado.
+ * @param tag_destino Tag destino creado.
+ * @param qid Query ID para logs.
+ * @return int Status.
+ */
+int tag_file(const char* file, const char* tag, const char* file_destino, const char* tag_destino, uint32_t qid);
+
 #endif
