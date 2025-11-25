@@ -8,7 +8,7 @@ IP_MASTER="127.0.0.1"
 IP_STORAGE="127.0.0.1"
 PUERTO_MASTER="9001"
 PUERTO_STORAGE="9002"
-PATH_QUERIES="./queries/"
+PATH_SCRIPTS="./queries/"
 LOG_LEVEL="INFO"
 
 # ------------------------------------------------------------------------------
@@ -16,7 +16,7 @@ LOG_LEVEL="INFO"
 # ------------------------------------------------------------------------------
 MASTER_CONFIG="./master/master.config"
 STORAGE_CONFIG="./storage/storage.config"
-SUPERBLOCK_CONFIG="./storage/superblock.config"
+SUPERBLOCK_CONFIG="./storage/DIR_FileSystem/superblock.config"
 QUERY_CONTROL_CONFIG="./query_control/query_control.config"
 ALL_CONFIG_PATHS=("$MASTER_CONFIG" "$STORAGE_CONFIG" "$SUPERBLOCK_CONFIG" "$QUERY_CONTROL_CONFIG" "./worker/worker1.config" "./worker/worker2.config" "./worker/worker3.config" "./worker/worker4.config" "./worker/worker5.config" "./worker/worker6.config")
 
@@ -69,7 +69,7 @@ IP_MASTER=$IP_MASTER
 PUERTO_MASTER=$PUERTO_MASTER
 IP_STORAGE=$IP_STORAGE
 PUERTO_STORAGE=$PUERTO_STORAGE
-PATH_QUERIES=$PATH_QUERIES
+PATH_SCRIPTS=$PATH_SCRIPTS
 LOG_LEVEL=$LOG_LEVEL
 EOF
 }

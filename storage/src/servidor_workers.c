@@ -384,9 +384,9 @@ static void handle_operaciones_worker(Worker *worker)
     }
 }
 
-void lanzar_servidor_workers()
+pthread_t lanzar_servidor_workers()
 {
     pthread_t hilo_servidor_workers;
     pthread_create(&hilo_servidor_workers, NULL, (void *)servidor_workers, NULL);
-    pthread_detach(hilo_servidor_workers);
+    return hilo_servidor_workers;
 }

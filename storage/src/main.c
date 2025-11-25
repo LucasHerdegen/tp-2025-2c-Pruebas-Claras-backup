@@ -77,11 +77,10 @@ int main(int argc, char *argv[])
     log_warning(logger, "----- Inicia Traza de Ejecucion -----");
 
     // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE
-    lanzar_servidor_workers();
+    pthread_t hilo_servidor_workers = lanzar_servidor_workers();
 
-    while (1)
-    {
-    }
+    // esperar a que termine el hilo del servidor de workers
+    pthread_join(hilo_servidor_workers, NULL);
 
     pthread_mutex_destroy(&mutex_workers);
 
