@@ -263,15 +263,29 @@ void* gestionar_ejecucion(void* arg)
                 hay_que_finalizar = true;
 
                 worker_data = recibir_paquete(worker->socket_escucha);
+                
+                char* mensaje_recibido = (char*)list_get(worker_data, 0);
+                char* motivo = strdup(mensaje_recibido); 
+                
                 list_destroy_and_destroy_elements(worker_data, free);
-
-                char* motivo = "Fin de instrucciones";
 
                 paquete = crear_paquete();
                 paquete->codigo_operacion = FINALIZACION;
                 agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
+                
                 res = enviar_paquete(paquete, query->socket_escucha);
                 eliminar_paquete(paquete);
+                
+                log_info(logger, "## Finalizando Query %u. Motivo: %s", query->qid, motivo);
+                
+                free(motivo);
+
+                if (res < 0)
+                {
+                    gestionar_desconexion_query(query, false);
+                    desocupar_worker(worker);
+                    return NULL;
+                }
 
                 if (res < 0)
                 {
@@ -342,11 +356,13 @@ void* gestionar_ejecucion(void* arg)
 
                 worker_data = recibir_paquete(worker->socket_escucha);
                 uint32_t pc_nuevo = *(uint32_t*)list_get(worker_data, 0);
+                char* motivo_finalizacion = strdup((char*)list_get(worker_data, 1));
                 list_destroy_and_destroy_elements(worker_data, free);
                 
                 paquete = crear_paquete();
                 paquete->codigo_operacion = DESALOJO;
                 agregar_a_paquete(paquete, &pc_nuevo, sizeof(uint32_t));
+                agregar_a_paquete(paquete, motivo_finalizacion, strlen(motivo_finalizacion) + 1);
 
                 res = enviar_paquete(paquete, query->socket_escucha);
                 eliminar_paquete(paquete);

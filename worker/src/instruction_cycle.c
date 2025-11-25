@@ -129,6 +129,9 @@ void execute(Instruccion inst, uint32_t qid)
     
     agregar_a_paquete(paquete, &qid, sizeof(uint32_t));
 
+    if (motivo_finalizacion == NULL)
+        motivo_finalizacion = strdup("Fin de instrucciones");
+
     switch (inst.tipo_instruccion)
     {
         case CREATE_FILE:
@@ -147,7 +150,6 @@ void execute(Instruccion inst, uint32_t qid)
             }
 
             cod = recibir_operacion(socket_storage);
-
             if (cod != CREATE_RESPONSE)
             {
                 log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
@@ -156,17 +158,21 @@ void execute(Instruccion inst, uint32_t qid)
 
             storage_response = recibir_paquete(socket_storage);
             operation_result = *(bool*)list_get(storage_response, 0);
-
             list_destroy_and_destroy_elements(storage_response, free);
 
             if (!operation_result)
             {
-                log_error(logger, "Error: Storage no pudo crear %s:%s.", inst.archivo, inst.tag);
+                log_error(logger, "Error: Storage falló en CREATE %s:%s.", inst.archivo, inst.tag);
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en CREATE");
+
+                hay_que_ejecutar = false;
+                end = true;
                 return;
             }
 
             err = crear_filetag(inst.archivo, inst.tag);
-
             if (err != SUCCESS)
             {
                 log_error(logger, "Ocurrio un error a la hora de crear un archivo:tag");
@@ -190,6 +196,12 @@ void execute(Instruccion inst, uint32_t qid)
             {
                 log_warning(logger, "Tamaño a truncar no multiplo del tamaño de página");
                 eliminar_paquete(paquete);
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en TRUNCATE");
+                
+                hay_que_ejecutar = false;
+                end = true;
                 return;
             }
 
@@ -204,7 +216,6 @@ void execute(Instruccion inst, uint32_t qid)
             }
 
             cod = recibir_operacion(socket_storage);
-
             if (cod != TRUNCATE_RESPONSE)
             {
                 log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
@@ -218,16 +229,20 @@ void execute(Instruccion inst, uint32_t qid)
 
             if (!operation_result)
             {
-                log_error(logger, "Error: Storage no pudo truncar %s:%s. %u", inst.archivo, inst.tag, inst.tamanio);
+                log_error(logger, "Error: Storage falló en TRUNCATE %s:%s.", inst.archivo, inst.tag);
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en TRUNCATE");
+
+                hay_que_ejecutar = false;
+                end = true;
                 return;
             }
 
             err = truncate_file(inst.archivo, inst.tag, inst.tamanio, qid);
-
             if (err != SUCCESS)
             {
-                log_error(logger, "Ocurrio un error a la hora de truncar un archivo"); 
-                log_error(logger, "TRUNCATE %s:%s %u", inst.archivo, inst.tag, inst.tamanio); 
+                log_error(logger, "Error interno al truncar archivo en memoria."); 
                 exit(EXIT_FAILURE);
             }
 
@@ -240,7 +255,13 @@ void execute(Instruccion inst, uint32_t qid)
             {
                 log_error(logger, "Ocurrio un error a la hora de escribir un archivo");
                 log_error(logger, "WRITE %s:%s %d %s", inst.archivo, inst.tag, inst.dir_base, inst.contenido);
-                exit(EXIT_FAILURE); 
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en WRITE");
+
+                hay_que_ejecutar = false;
+                end = true;
+                return; 
             }
 
             log_info(logger,
@@ -251,7 +272,6 @@ void execute(Instruccion inst, uint32_t qid)
 
         case READ_FILE:
             char* buffer = malloc(inst.tamanio);
-
             err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio, qid);
 
             if (err != SUCCESS)
@@ -259,7 +279,13 @@ void execute(Instruccion inst, uint32_t qid)
                 free(buffer);
                 log_error(logger, "Ocurrio un error a la hora de leer un archivo");
                 log_error(logger, "READ %s:%s %d %d", inst.archivo, inst.tag, inst.dir_base, inst.tamanio);
-                exit(EXIT_FAILURE); 
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en READ");
+
+                hay_que_ejecutar = false;
+                end = true;
+                return; 
             }
 
             t_paquete* paquete_master = crear_paquete();
@@ -284,16 +310,14 @@ void execute(Instruccion inst, uint32_t qid)
 
             free(buffer);
 
+            log_info(logger, "## Query %u: Acción: LEER - Dirección Física: %u - Valor: %s", qid, inst.dir_base, buffer);
+
             break;
 
         case TAG_FILE:
-        
             paquete->codigo_operacion = TAG;
-
-            // origen
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete, inst.tag, strlen(inst.tag) + 1);
-            // destino
             agregar_a_paquete(paquete, inst.archivo_destino,strlen(inst.archivo_destino) + 1);
             agregar_a_paquete(paquete, inst.tag_destino,strlen(inst.tag_destino) + 1);
 
@@ -310,7 +334,6 @@ void execute(Instruccion inst, uint32_t qid)
             }
 
             cod = recibir_operacion(socket_storage);
-
             if (cod != TAG_RESPONSE)
             {
                 log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
@@ -324,7 +347,13 @@ void execute(Instruccion inst, uint32_t qid)
 
             if (!operation_result)
             {
-                log_error(logger, "Error: Storage no pudo taggear %s:%s.", inst.archivo, inst.tag);
+                log_error(logger, "Error: Storage falló en TAG.");
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en TAG");
+
+                hay_que_ejecutar = false;
+                end = true;
                 return;
             }
 
@@ -341,14 +370,17 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case COMMIT_FILE:
-            // flush implícito...
             err = flush_file(inst.archivo, inst.tag, qid);
-
             if (err != SUCCESS)
             {
-                log_error(logger, "Error en el flush implícito para COMMIT de %s:%s",
-                    inst.archivo, inst.tag);
-                exit(EXIT_FAILURE);
+                log_error(logger, "Error en flush implícito para COMMIT de %s:%s", inst.archivo, inst.tag);
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en FLUSH");
+
+                hay_que_ejecutar = false;
+                end = true;
+                return;
             }
             
             paquete->codigo_operacion = COMMIT;
@@ -366,7 +398,6 @@ void execute(Instruccion inst, uint32_t qid)
             }
 
             cod = recibir_operacion(socket_storage);
-
             if (cod != COMMIT_RESPONSE)
             {
                 log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
@@ -380,7 +411,13 @@ void execute(Instruccion inst, uint32_t qid)
 
             if (!operation_result)
             {
-                log_error(logger, "Error: Storage no pudo commitear %s:%s.", inst.archivo, inst.tag);
+                log_error(logger, "Error: Storage rechazó el COMMIT de %s:%s.", inst.archivo, inst.tag);
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en COMMIT");
+
+                hay_que_ejecutar = false;
+                end = true;
                 return;
             }
 
@@ -388,20 +425,24 @@ void execute(Instruccion inst, uint32_t qid)
 
         case FLUSH_FILE:
             err = flush_file(inst.archivo, inst.tag, qid);
-
             if (err != SUCCESS)
             {
-                log_error(logger, "Error a la hora de flushear %s:%s",
-                    inst.archivo, inst.tag);
-                exit(EXIT_FAILURE);
+                log_error(logger, "Error a la hora de flushear %s:%s", inst.archivo, inst.tag);
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en FLUSH");
+
+                hay_que_ejecutar = false;
+                end = true;
+                return;
             }
 
             break;
 
         case DELETE_FILE:
             err = flush_file(inst.archivo, inst.tag, qid);
-            if (err != SUCCESS)
-                log_error(logger, "Error en flush implícito de DELETE para %s:%s", inst.archivo, inst.tag);
+            if (err != SUCCESS) 
+                log_warning(logger, "Error en flush implícito de DELETE. Continuando intento de borrado...");
             
             paquete->codigo_operacion = DELETE;
             agregar_a_paquete(paquete, inst.archivo, strlen(inst.archivo) + 1);
@@ -418,13 +459,12 @@ void execute(Instruccion inst, uint32_t qid)
             }
 
             cod = recibir_operacion(socket_storage);
-
             if (cod != DELETE_RESPONSE)
             {
                 log_error(logger, "Error: código de operación [%d] inesperado de Storage", cod);
                 exit(EXIT_FAILURE);
             }
-
+            
             storage_response = recibir_paquete(socket_storage);
             operation_result = *(bool*)list_get(storage_response, 0);
 
@@ -433,16 +473,21 @@ void execute(Instruccion inst, uint32_t qid)
             if (!operation_result)
             {
                 log_error(logger, "Error: Storage no pudo eliminar %s:%s.", inst.archivo, inst.tag);
+
+                if (motivo_finalizacion) free(motivo_finalizacion);
+                motivo_finalizacion = strdup("Error en DELETE");
+
+                hay_que_ejecutar = false;
+                end = true;
                 return;
             }
             
             err = delete_filetag(inst.archivo, inst.tag, qid);
-
             if (err != SUCCESS)
             {
-                log_error(logger, "Error a la hora de eliminar %s:%s", inst.archivo, inst.tag);
+                log_error(logger, "Error: no se pudo borrar %s:%s de memoria interna.", inst.archivo, inst.tag);
                 exit(EXIT_FAILURE);
-            }
+            } 
 
             break;
 

@@ -395,7 +395,11 @@ int write_file(const char* file, const char* tag, uint32_t dir_base, const void*
         if (!pg->presencia)
             page_fault(ft, pg, page_idx, qid);
         
-        write_page(pg, src, can_write, offset_in_page); 
+        if (write_page(pg, src, can_write, offset_in_page) != SUCCESS)
+        {
+            log_error(logger, "Fallo al escribir en página (posible error de Swap/Storage)");
+            return MEMORY_INCONSISTENCY; 
+        }
 
         src += can_write;
         remaining -= can_write;
@@ -437,7 +441,11 @@ int read_file(const char* file, const char* tag, uint32_t dir_base, char* out_bu
             page_fault(ft, pg, page_idx, qid);
         
 
-        read_page(pg, dst, can_read, offset_in_page);
+        if (read_page(pg, dst, can_read, offset_in_page) != SUCCESS)
+        {
+            log_error(logger, "Fallo al leer de página (posible error de Swap/Storage)");
+            return MEMORY_INCONSISTENCY;
+        }
 
         dst += can_read;
         remaining -= can_read;
@@ -552,7 +560,7 @@ int flush_page_to_storage(FileTag* owner, uint32_t page_number, uint32_t qid)
 
     if (!operation_result)
     {
-        log_error(logger, "Error: Storage no pudo guardar la página %u de %s:%s.",
+        log_error(logger, "Error: Storage no pudo escribir la página %u de %s:%s.",
             page_number, owner->file, owner->tag);
         return MEMORY_INCONSISTENCY;
     }
