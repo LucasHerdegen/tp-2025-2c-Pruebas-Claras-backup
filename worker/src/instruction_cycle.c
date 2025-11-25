@@ -273,6 +273,7 @@ void execute(Instruccion inst, uint32_t qid)
         case READ_FILE:
             char* buffer = malloc(inst.tamanio);
             err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio, qid);
+            buffer[inst.tamanio] = '\0';
 
             if (err != SUCCESS)
             {
@@ -309,8 +310,6 @@ void execute(Instruccion inst, uint32_t qid)
                 qid, inst.dir_base, buffer);
 
             free(buffer);
-
-            log_info(logger, "## Query %u: Acción: LEER - Dirección Física: %u - Valor: %s", qid, inst.dir_base, buffer);
 
             break;
 
