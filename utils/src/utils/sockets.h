@@ -17,6 +17,7 @@
 
 #include <commons/log.h>
 #include <commons/collections/list.h>
+#include <commons/collections/dictionary.h>
 #include <commons/config.h>
 #include <commons/config.h>
 #include <commons/temporal.h>
@@ -83,7 +84,7 @@ typedef enum
 	SWAP_PAGE,
 	SWAP_PAGE_RESPONSE,
 	FILESYSTEM_CHECK,
-    FILESYSTEM_CHECK_RESPONSE
+	FILESYSTEM_CHECK_RESPONSE
 } op_code_worker_storage;
 
 typedef struct

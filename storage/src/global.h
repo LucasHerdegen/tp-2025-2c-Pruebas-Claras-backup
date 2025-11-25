@@ -55,8 +55,12 @@ extern ConfigStorage config_storage;
 extern SuperBlock super_block;
 extern RutasStorage rutas_storage;
 
-extern pthread_mutex_t mutex_filesystem_ops;
 extern pthread_mutex_t mutex_workers;
+extern pthread_mutex_t mutex_bitmap;
+extern pthread_mutex_t mutex_hashes;
+extern pthread_mutex_t mutex_lock_manager;
+
+extern t_dictionary *diccionario_mutex_file_tag;
 
 extern t_list *lista_workers;
 extern t_log *logger;

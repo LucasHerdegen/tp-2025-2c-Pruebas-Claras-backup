@@ -5,9 +5,12 @@ static void destruir_config();
 
 ConfigStorage config_storage;
 t_log *logger;
+t_dictionary *diccionario_mutex_file_tag;
 
-pthread_mutex_t mutex_filesystem_ops = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_bitmap = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_hashes = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lock_manager = PTHREAD_MUTEX_INITIALIZER;
 
 t_list *lista_workers;
 
@@ -28,6 +31,8 @@ int main(int argc, char *argv[])
         log_error(logger, "Cantidad de argumentos incorrecta.");
         return EXIT_FAILURE;
     }
+
+    diccionario_mutex_file_tag = dictionary_create();
 
     char *config_path = argv[1];
 
@@ -78,8 +83,11 @@ int main(int argc, char *argv[])
     {
     }
 
-    pthread_mutex_destroy(&mutex_filesystem_ops);
     pthread_mutex_destroy(&mutex_workers);
+
+    pthread_mutex_destroy(&mutex_bitmap);
+    pthread_mutex_destroy(&mutex_hashes);
+    pthread_mutex_destroy(&mutex_lock_manager);
 
     list_destroy(lista_workers);
     destruir_config();

@@ -1,123 +1,140 @@
 #include "operaciones_fs.h"
 
-// * AVISO: La concurrencia se maneja en el servidor_workers.c mediante mutex alrededor de cada llamada a estas funciones.
+// * AVISO: La concurrencia se maneja con un mutex por file:tag (diccionario) + mutex de bitmap + mutex global de hashes + mutex del propio diccionario.
 
 RespuestaOperacionFS crear_file(char *file_name, char *initial_tag)
 {
+    RespuestaOperacionFS resultado = OPERACION_OK;
+    char *ruta_file = NULL;
+    char *ruta_tag = NULL;
+    char *ruta_logical_blocks = NULL;
+    char *ruta_metadata = NULL;
+    char *path_bloque_fisico_cero = NULL;
+    char *path_bloque_logico_cero = NULL;
+    FILE *metadata_file = NULL;
+
+    pthread_mutex_t *mutex_file = obtener_mutex_de_file_tag(file_name, initial_tag);
+    pthread_mutex_lock(mutex_file);
+
     usleep(config_storage.retardo_operaciones * 1000);
-    char *ruta_file = string_from_format("%s/%s", rutas_storage.ruta_files, file_name);
+
+    ruta_file = string_from_format("%s/%s", rutas_storage.ruta_files, file_name);
+    ruta_tag = string_from_format("%s/%s", ruta_file, initial_tag);
 
     struct stat st = {0};
-    if (stat(ruta_file, &st) == 0)
+    if (stat(ruta_tag, &st) == 0)
     {
-        free(ruta_file);
-        return FILE_TAG_PREEXISTENTE;
+        resultado = FILE_TAG_PREEXISTENTE;
+        goto cleanup;
     }
 
-    if (mkdir(ruta_file, 0777) != 0)
+    if (stat(ruta_file, &st) != 0)
     {
-        free(ruta_file);
-        return ERROR_DESCONOCIDO;
+        if (mkdir(ruta_file, 0777) != 0)
+        {
+            log_error(logger, "No se pudo crear directorio File. Error: %s", strerror(errno));
+            resultado = ERROR_DESCONOCIDO;
+            goto cleanup;
+        }
     }
 
-    char *ruta_tag = string_from_format("%s/%s", ruta_file, initial_tag);
-    char *ruta_logical_blocks = string_from_format("%s/logical_blocks", ruta_tag);
-    char *ruta_metadata = string_from_format("%s/metadata.config", ruta_tag);
+    ruta_logical_blocks = string_from_format("%s/logical_blocks", ruta_tag);
+    ruta_metadata = string_from_format("%s/metadata.config", ruta_tag);
 
     if (mkdir(ruta_tag, 0777) != 0)
     {
         log_error(logger, "No se pudo crear el directorio del Tag '%s:%s'. Error: %s", file_name, initial_tag, strerror(errno));
-        free(ruta_file);
-        free(ruta_tag);
-        free(ruta_logical_blocks);
-        free(ruta_metadata);
-        return ERROR_DESCONOCIDO;
+        resultado = ERROR_DESCONOCIDO;
+        goto cleanup;
     }
 
     if (mkdir(ruta_logical_blocks, 0777) != 0)
     {
         log_error(logger, "No se pudo crear el directorio logical_blocks. Error: %s", strerror(errno));
-
-        free(ruta_file);
-        free(ruta_tag);
-        free(ruta_logical_blocks);
-        free(ruta_metadata);
-        return ERROR_DESCONOCIDO;
+        resultado = ERROR_DESCONOCIDO;
+        goto cleanup;
     }
 
-    FILE *metadata_file = fopen(ruta_metadata, "w");
-    if (metadata_file != NULL)
+    metadata_file = fopen(ruta_metadata, "w");
+    if (metadata_file == NULL)
     {
-        if (strcmp(file_name, "initial_file") == 0 && strcmp(initial_tag, "BASE") == 0)
+        log_error(logger, "No se pudo crear el archivo metadata.config. Error: %s", strerror(errno));
+        resultado = ERROR_DESCONOCIDO;
+        goto cleanup;
+    }
+
+    if (strcmp(file_name, "initial_file") == 0 && strcmp(initial_tag, "BASE") == 0)
+    {
+        fprintf(metadata_file, "TAMAÑO=%d\n", super_block.block_size);
+        fprintf(metadata_file, "ESTADO=COMMITED\n");
+        fprintf(metadata_file, "BLOCKS=[0]\n");
+
+        path_bloque_fisico_cero = generar_path_bloque_fisico(0);
+        path_bloque_logico_cero = string_from_format("%s/000000.dat", ruta_logical_blocks);
+
+        if (link(path_bloque_fisico_cero, path_bloque_logico_cero) != 0)
         {
-            fprintf(metadata_file, "TAMAÑO=%d\n", super_block.block_size);
-            fprintf(metadata_file, "ESTADO=COMMITED\n");
-            fprintf(metadata_file, "BLOCKS=[0]\n");
-
-            char *path_bloque_fisico_cero = generar_path_bloque_fisico(0);
-            char *path_bloque_logico_cero = string_from_format("%s/000000.dat", ruta_logical_blocks);
-
-            if (link(path_bloque_fisico_cero, path_bloque_logico_cero) != 0)
-            {
-                log_error(logger, "Error al crear hard link del bloque 0 para 'initial_file:BASE'. Error: %s", strerror(errno));
-            }
-
-            free(path_bloque_fisico_cero);
-            free(path_bloque_logico_cero);
+            log_error(logger, "Error al crear hard link del bloque 0 para 'initial_file:BASE'. Error: %s", strerror(errno));
         }
-        else
-        {
-            fprintf(metadata_file, "TAMAÑO=0\nESTADO=WORK_IN_PROGRESS\nBLOCKS=[]\n");
-        }
-
-        fclose(metadata_file);
     }
     else
     {
-        log_error(logger, "No se pudo crear el archivo metadata.config. Error: %s", strerror(errno));
-        free(ruta_file);
-        free(ruta_tag);
-        free(ruta_logical_blocks);
-        free(ruta_metadata);
-        return ERROR_DESCONOCIDO;
+        fprintf(metadata_file, "TAMAÑO=0\nESTADO=WORK_IN_PROGRESS\nBLOCKS=[]\n");
     }
+
+cleanup:
+    if (metadata_file != NULL)
+        fclose(metadata_file);
 
     free(ruta_file);
     free(ruta_tag);
     free(ruta_logical_blocks);
     free(ruta_metadata);
+    free(path_bloque_fisico_cero);
+    free(path_bloque_logico_cero);
 
-    return OPERACION_OK;
+    pthread_mutex_unlock(mutex_file);
+
+    return resultado;
 }
 
 RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_size, uint32_t query_id)
 {
+    RespuestaOperacionFS resultado = OPERACION_OK;
+    METADATA *metadata = NULL;
+    char *path_bloque_fisico_cero = NULL;
+    char *path_nuevo_bloque_logico = NULL;
+    char *path_bloque_fisico = NULL;
+    char *path_bloque_logico = NULL;
+
+    pthread_mutex_t *mutex_file = obtener_mutex_de_file_tag(file_name, tag);
+    pthread_mutex_lock(mutex_file);
+
     usleep(config_storage.retardo_operaciones * 1000);
-    METADATA *metadata = cargar_metadata(file_name, tag);
+
+    metadata = cargar_metadata(file_name, tag);
     if (metadata == NULL)
     {
-        return FILE_TAG_INEXISTENTE;
+        resultado = FILE_TAG_INEXISTENTE;
+        goto cleanup;
     }
 
-    // validacion: no se puede truncar un archivo confirmado
     if (metadata->estado == COMMITED)
     {
-        destruir_metadata(metadata);
-        return ESCRITURA_NO_PERMITIDA;
+        resultado = ESCRITURA_NO_PERMITIDA;
+        goto cleanup;
     }
 
-    // validacion: El nuevo tamaño debe ser multiplo del tamanio de bloque
     if (new_size % super_block.block_size != 0)
     {
-        destruir_metadata(metadata);
-        return LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+        resultado = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+        goto cleanup;
     }
 
-    // validacion: El size nuevo no puede ser mayor que el filesystem entero
     if (new_size > super_block.fs_size)
     {
-        destruir_metadata(metadata);
-        return ESPACIO_INSUFICIENTE;
+        resultado = ESPACIO_INSUFICIENTE;
+        goto cleanup;
     }
 
     int current_size = metadata->tamanio;
@@ -126,25 +143,28 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
 
     if (target_blocks > current_blocks)
     {
-        char *path_bloque_fisico_cero = generar_path_bloque_fisico(0);
+        path_bloque_fisico_cero = generar_path_bloque_fisico(0);
 
         for (int i = current_blocks; i < target_blocks; i++)
         {
             usleep(config_storage.retardo_acceso_a_bloque * 1000);
-            char *path_nuevo_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
+
+            if (path_nuevo_bloque_logico)
+                free(path_nuevo_bloque_logico);
+
+            path_nuevo_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
 
             if (link(path_bloque_fisico_cero, path_nuevo_bloque_logico) != 0)
             {
                 log_error(logger, "Error creando hard link para bloque logico %d. Error: %s", i, strerror(errno));
-                break;
+                resultado = ERROR_DESCONOCIDO;
+                goto cleanup;
             }
 
-            // * todos los logical blocks apuntan al fisico cero inicialmente
             log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico 0.", query_id, file_name, tag, i);
-            list_add(metadata->bloques, (void *)0);
-            free(path_nuevo_bloque_logico);
+
+            list_add(metadata->bloques, (void *)(intptr_t)0);
         }
-        free(path_bloque_fisico_cero);
     }
     else if (target_blocks < current_blocks)
     {
@@ -153,136 +173,173 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
             usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
             int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, i);
-            char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
-            char *path_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
+
+            if (path_bloque_fisico)
+                free(path_bloque_fisico);
+            if (path_bloque_logico)
+                free(path_bloque_logico);
+
+            path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
+            path_bloque_logico = generar_path_bloque_logico(file_name, tag, i);
 
             struct stat info_bloque;
             if (stat(path_bloque_fisico, &info_bloque) == 0)
             {
                 int link_count = info_bloque.st_nlink;
-                if (remove(path_bloque_logico) == 0 && link_count == 1 && id_bloque_fisico != 0)
+
+                if (remove(path_bloque_logico) == 0)
                 {
-                    // Si era el ultimo link y no es el bloque 0, se libera en el bitmap.
-                    liberar_bloque_en_bitmap(query_id, id_bloque_fisico);
+                    if (link_count == 1 && id_bloque_fisico != 0)
+                    {
+                        pthread_mutex_lock(&mutex_bitmap);
+                        liberar_bloque_en_bitmap(query_id, id_bloque_fisico);
+                        pthread_mutex_unlock(&mutex_bitmap);
+                    }
+                }
+                else
+                {
+                    log_error(logger, "Error al eliminar hard link: %s", path_bloque_logico);
+                    resultado = ERROR_DESCONOCIDO;
+                    goto cleanup;
                 }
             }
 
             log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_name, tag, i, id_bloque_fisico);
 
             list_remove(metadata->bloques, i);
-            free(path_bloque_fisico);
-            free(path_bloque_logico);
         }
     }
 
     metadata->tamanio = new_size;
     escribir_metadata(file_name, tag, metadata);
 
-    destruir_metadata(metadata);
-    return OPERACION_OK;
+cleanup:
+    if (metadata)
+        destruir_metadata(metadata);
+    free(path_bloque_fisico_cero);
+    free(path_nuevo_bloque_logico);
+    free(path_bloque_fisico);
+    free(path_bloque_logico);
+
+    pthread_mutex_unlock(mutex_file);
+
+    return resultado;
 }
 
 RespuestaOperacionFS tag_file(char *file_origen, char *tag_origen, char *file_destino, char *tag_destino, uint32_t query_id)
 {
-    usleep(config_storage.retardo_operaciones * 1000);
-
     RespuestaOperacionFS resultado = OPERACION_OK;
     struct stat st = {0};
 
-    char *ruta_file_origen = string_from_format("%s/%s", rutas_storage.ruta_files, file_origen);
-    char *ruta_tag_origen = string_from_format("%s/%s", ruta_file_origen, tag_origen);
-    char *ruta_file_destino = string_from_format("%s/%s", rutas_storage.ruta_files, file_destino);
-    char *ruta_tag_destino = string_from_format("%s/%s", ruta_file_destino, tag_destino);
-    char *ruta_logical_blocks_destino = string_from_format("%s/logical_blocks", ruta_tag_destino);
-    char *ruta_metadata_origen = generar_path_metadata(file_origen, tag_origen);
-    char *ruta_metadata_destino = generar_path_metadata(file_destino, tag_destino);
+    char *ruta_file_origen = NULL;
+    char *ruta_tag_origen = NULL;
+    char *ruta_file_destino = NULL;
+    char *ruta_tag_destino = NULL;
+    char *ruta_logical_blocks_destino = NULL;
+    char *ruta_metadata_origen = NULL;
+    char *ruta_metadata_destino = NULL;
+    METADATA *metadata_origen = NULL;
+    METADATA *metadata_destino = NULL;
+    char *path_bloque_fisico = NULL;
+    char *path_nuevo_bloque_logico = NULL;
+
+    pthread_mutex_t *mutex_origen = obtener_mutex_de_file_tag(file_origen, tag_origen);
+    pthread_mutex_t *mutex_destino = obtener_mutex_de_file_tag(file_destino, tag_destino);
+
+    pthread_mutex_lock(mutex_origen);
+
+    if (mutex_origen != mutex_destino)
+    {
+        pthread_mutex_lock(mutex_destino);
+    }
+
+    usleep(config_storage.retardo_operaciones * 1000);
+
+    ruta_file_origen = string_from_format("%s/%s", rutas_storage.ruta_files, file_origen);
+    ruta_tag_origen = string_from_format("%s/%s", ruta_file_origen, tag_origen);
+    ruta_file_destino = string_from_format("%s/%s", rutas_storage.ruta_files, file_destino);
+    ruta_tag_destino = string_from_format("%s/%s", ruta_file_destino, tag_destino);
+    ruta_logical_blocks_destino = string_from_format("%s/logical_blocks", ruta_tag_destino);
+    ruta_metadata_origen = generar_path_metadata(file_origen, tag_origen);
+    ruta_metadata_destino = generar_path_metadata(file_destino, tag_destino);
 
     if (stat(ruta_tag_origen, &st) != 0 || !S_ISDIR(st.st_mode))
     {
         resultado = FILE_TAG_INEXISTENTE;
-        goto liberar_rutas;
+        goto cleanup;
     }
 
-    // verificar si el destino ya existe
     if (stat(ruta_tag_destino, &st) == 0)
     {
         resultado = FILE_TAG_PREEXISTENTE;
-        goto liberar_rutas;
+        goto cleanup;
     }
 
-    // si el file destino no existe, lo creo
     if (stat(ruta_file_destino, &st) != 0)
     {
         if (mkdir(ruta_file_destino, 0777) != 0)
         {
             resultado = ERROR_DESCONOCIDO;
-            goto liberar_rutas;
+            goto cleanup;
         }
     }
 
-    // cargar la metadata del tag de origen para saber que bloques usa
-    METADATA *metadata_origen = cargar_metadata(file_origen, tag_origen);
+    metadata_origen = cargar_metadata(file_origen, tag_origen);
     if (metadata_origen == NULL)
     {
         resultado = ERROR_DESCONOCIDO;
-        goto liberar_rutas;
+        goto cleanup;
     }
 
-    // crear la estructura de directorios para el tag de destino
     if (mkdir(ruta_tag_destino, 0777) != 0 || mkdir(ruta_logical_blocks_destino, 0777) != 0)
     {
         log_error(logger, "Error en TAG_FILE: No se pudo crear la estructura de directorios destino.");
         resultado = ERROR_DESCONOCIDO;
-        destruir_metadata(metadata_origen);
-        goto liberar_rutas;
+        goto cleanup;
     }
 
-    // recrear los hardlinks originales en el nuevo tag
     for (int i = 0; i < list_size(metadata_origen->bloques); i++)
     {
         usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
+        if (path_bloque_fisico)
+            free(path_bloque_fisico);
+        if (path_nuevo_bloque_logico)
+            free(path_nuevo_bloque_logico);
+
         int id_bloque_fisico = (int)(intptr_t)list_get(metadata_origen->bloques, i);
 
-        char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
-        char *path_nuevo_bloque_logico = generar_path_bloque_logico(file_destino, tag_destino, i);
+        path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
+        path_nuevo_bloque_logico = generar_path_bloque_logico(file_destino, tag_destino, i);
 
         if (link(path_bloque_fisico, path_nuevo_bloque_logico) != 0)
         {
-            log_error(logger, "Error en TAG_FILE: Falló al recrear el hard link para el bloque %d.", i);
+            log_error(logger, "Error en TAG_FILE: Falló al recrear el hard link para el bloque %d. Error: %s", i, strerror(errno));
             resultado = ERROR_DESCONOCIDO;
-            free(path_bloque_fisico);
-            free(path_nuevo_bloque_logico);
-            destruir_metadata(metadata_origen);
-            goto liberar_rutas;
+            goto cleanup;
         }
 
         log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_destino, tag_destino, i, id_bloque_fisico);
-
-        free(path_bloque_fisico);
-        free(path_nuevo_bloque_logico);
     }
-    destruir_metadata(metadata_origen);
 
     if (copiar_archivo(ruta_metadata_origen, ruta_metadata_destino) != 0)
     {
         log_error(logger, "Error en TAG_FILE: Falló al copiar el archivo metadata.config.");
         resultado = ERROR_DESCONOCIDO;
-        goto liberar_rutas;
+        goto cleanup;
     }
 
-    METADATA *metadata_destino = cargar_metadata(file_destino, tag_destino);
+    metadata_destino = cargar_metadata(file_destino, tag_destino);
     if (metadata_destino == NULL)
     {
         resultado = ERROR_DESCONOCIDO;
-        goto liberar_rutas;
+        goto cleanup;
     }
 
     metadata_destino->estado = WORK_IN_PROGRESS;
     escribir_metadata(file_destino, tag_destino, metadata_destino);
-    destruir_metadata(metadata_destino);
 
-liberar_rutas:
+cleanup:
     free(ruta_file_origen);
     free(ruta_tag_origen);
     free(ruta_file_destino);
@@ -290,27 +347,56 @@ liberar_rutas:
     free(ruta_logical_blocks_destino);
     free(ruta_metadata_origen);
     free(ruta_metadata_destino);
+    free(path_bloque_fisico);
+    free(path_nuevo_bloque_logico);
+
+    if (metadata_origen)
+        destruir_metadata(metadata_origen);
+    if (metadata_destino)
+        destruir_metadata(metadata_destino);
+
+    if (mutex_origen != mutex_destino)
+    {
+        pthread_mutex_unlock(mutex_destino);
+    }
+    pthread_mutex_unlock(mutex_origen);
 
     return resultado;
 }
 
 RespuestaOperacionFS commit_tag(char *file_name, char *tag, uint32_t query_id)
 {
-    usleep(config_storage.retardo_operaciones * 1000);
-    METADATA *metadata = cargar_metadata(file_name, tag);
+    RespuestaOperacionFS resultado = OPERACION_OK;
+    METADATA *metadata = NULL;
+    t_config *config_index = NULL;
+    char *hash = NULL;
+    char *nombre_bloque_actual = NULL;
+    void *contenido = NULL;
 
+    pthread_mutex_t *mutex_file = obtener_mutex_de_file_tag(file_name, tag);
+    pthread_mutex_lock(mutex_file);
+
+    usleep(config_storage.retardo_operaciones * 1000);
+
+    metadata = cargar_metadata(file_name, tag);
     if (metadata == NULL)
     {
-        return FILE_TAG_INEXISTENTE;
+        resultado = FILE_TAG_INEXISTENTE;
+        goto cleanup;
     }
 
     if (metadata->estado == COMMITED)
     {
-        destruir_metadata(metadata);
-        return OPERACION_OK;
+        resultado = OPERACION_OK;
+        goto cleanup;
     }
 
-    t_config *config_index = config_create(rutas_storage.ruta_blocks_hash_index);
+    config_index = config_create(rutas_storage.ruta_blocks_hash_index);
+    if (config_index == NULL)
+    {
+        resultado = ERROR_DESCONOCIDO;
+        goto cleanup;
+    }
 
     for (int i = 0; i < list_size(metadata->bloques); i++)
     {
@@ -318,198 +404,252 @@ RespuestaOperacionFS commit_tag(char *file_name, char *tag, uint32_t query_id)
 
         int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, i);
 
-        if (i % 3 == 0) 
-        {
-            log_info(logger, "##%d - COMMIT %s:%s PROGRESO: Procesando bloque %d de %d", 
-                     query_id, file_name, tag, i, list_size(metadata->bloques));
-        }
+        if (i % 6 == 0)
+            log_info(logger, "##%d - COMMIT %s:%s PROGRESO: Procesando bloque %d", query_id, file_name, tag, i);
 
-        void *contenido = leer_contenido_bloque_fisico(id_bloque_fisico_actual);
-
-        char *hash = crypto_md5(contenido, super_block.block_size);
+        contenido = leer_contenido_bloque_fisico(id_bloque_fisico_actual);
+        hash = crypto_md5(contenido, super_block.block_size);
         free(contenido);
+
+        pthread_mutex_lock(&mutex_hashes);
 
         if (config_has_property(config_index, hash))
         {
             int id_bloque_existente = obtener_id_bloque_del_config(config_index, hash);
+
             if (id_bloque_fisico_actual != id_bloque_existente)
             {
                 list_replace(metadata->bloques, i, (void *)(intptr_t)id_bloque_existente);
-                liberar_bloque_en_bitmap(query_id, id_bloque_fisico_actual);
 
-                log_info(logger, "##%d - %s:%s Bloque Lógico %d se reasigna de %d a %d.", query_id, file_name, tag, i, id_bloque_fisico_actual, id_bloque_existente);
-                log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_name, tag, i, id_bloque_fisico_actual);
-                log_info(logger, "##%d - %s:%s Se agregó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_name, tag, i, id_bloque_existente);
+                pthread_mutex_lock(&mutex_bitmap);
+                liberar_bloque_en_bitmap(query_id, id_bloque_fisico_actual);
+                pthread_mutex_unlock(&mutex_bitmap);
+
+                log_info(logger, "##%d - %s:%s Deduplicación: Bloque lógico %d pasa de físico %d a %d.", query_id, file_name, tag, i, id_bloque_fisico_actual, id_bloque_existente);
             }
         }
         else
         {
-            char *nombre_bloque_actual = generar_nombre_bloque(id_bloque_fisico_actual);
+            nombre_bloque_actual = generar_nombre_bloque(id_bloque_fisico_actual);
+
             agregar_linea_al_indice_en_disco(hash, nombre_bloque_actual);
             config_set_value(config_index, hash, nombre_bloque_actual);
+
             free(nombre_bloque_actual);
         }
+
+        pthread_mutex_unlock(&mutex_hashes);
+
         free(hash);
     }
 
     metadata->estado = COMMITED;
     escribir_metadata(file_name, tag, metadata);
-    destruir_metadata(metadata);
-    config_destroy(config_index);
 
-    return OPERACION_OK;
+cleanup:
+    if (metadata)
+        destruir_metadata(metadata);
+    if (config_index)
+        config_destroy(config_index);
+
+    pthread_mutex_unlock(mutex_file);
+
+    return resultado;
 }
 
 RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int id_bloque_logico, uint32_t query_id)
 {
+    RespuestaOperacionFS resultado = OPERACION_OK;
+    METADATA *metadata = NULL;
+    char *path_bloque_fisico_actual = NULL;
+    char *path_nuevo_bloque_fisico = NULL;
+
+    pthread_mutex_t *mutex_file = obtener_mutex_de_file_tag(file_name, tag);
+    pthread_mutex_lock(mutex_file);
+
     usleep(config_storage.retardo_operaciones * 1000);
 
     if (data == NULL)
-        return ERROR_DESCONOCIDO;
+    {
+        resultado = ERROR_DESCONOCIDO;
+        goto cleanup;
+    }
 
-    bool existe = existe_file_tag(file_name, tag);
-    if (!existe)
-        return FILE_TAG_INEXISTENTE;
-
-    METADATA *metadata = cargar_metadata(file_name, tag);
-
+    metadata = cargar_metadata(file_name, tag);
     if (metadata == NULL)
-        return ERROR_DESCONOCIDO;
+    {
+        resultado = FILE_TAG_INEXISTENTE;
+        goto cleanup;
+    }
 
     if (metadata->estado == COMMITED)
     {
-        destruir_metadata(metadata);
-        return ESCRITURA_NO_PERMITIDA;
+        resultado = ESCRITURA_NO_PERMITIDA;
+        goto cleanup;
     }
 
     if (id_bloque_logico < 0 || id_bloque_logico >= list_size(metadata->bloques))
     {
-        destruir_metadata(metadata);
-        return LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+        resultado = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
+        goto cleanup;
     }
 
     usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
     int id_bloque_fisico_actual = (int)(intptr_t)list_get(metadata->bloques, id_bloque_logico);
-    char *path_bloque_fisico_actual = generar_path_bloque_fisico(id_bloque_fisico_actual);
+    path_bloque_fisico_actual = generar_path_bloque_fisico(id_bloque_fisico_actual);
 
     struct stat info_bloque;
     if (stat(path_bloque_fisico_actual, &info_bloque) != 0)
     {
-        log_error(logger, "Escritura fallida: No se pudo obtener información del bloque físico #%d.", id_bloque_fisico_actual);
-        free(path_bloque_fisico_actual);
-        destruir_metadata(metadata);
-        return ERROR_DESCONOCIDO;
+        log_error(logger, "Escritura fallida: No se pudo obtener stat del bloque físico #%d.", id_bloque_fisico_actual);
+        resultado = ERROR_DESCONOCIDO;
+        goto cleanup;
     }
 
-    RespuestaOperacionFS resultado = OPERACION_OK;
-
-    if (info_bloque.st_nlink == 1)
+    if (info_bloque.st_nlink == 1 && id_bloque_fisico_actual != 0)
     {
-        // escribir bloque fisico original
         if (!escribir_bloque_fisico(path_bloque_fisico_actual, data))
         {
             resultado = ERROR_DESCONOCIDO;
+            goto cleanup;
         }
     }
     else
     {
+        pthread_mutex_lock(&mutex_bitmap);
         int id_nuevo_bloque_fisico = buscar_bloque_libre_en_bitmap();
+
+        if (id_nuevo_bloque_fisico != -1)
+        {
+            marcar_bloque_ocupado_en_bitmap(query_id, id_nuevo_bloque_fisico);
+
+            log_info(logger, "##%d - Bloque Físico Reservado - Número de Bloque: %d", query_id, id_nuevo_bloque_fisico);
+        }
+        pthread_mutex_unlock(&mutex_bitmap);
 
         if (id_nuevo_bloque_fisico == -1)
         {
             resultado = ESPACIO_INSUFICIENTE;
+            goto cleanup;
+        }
+
+        path_nuevo_bloque_fisico = generar_path_bloque_fisico(id_nuevo_bloque_fisico);
+
+        if (escribir_bloque_fisico(path_nuevo_bloque_fisico, data))
+        {
+            list_replace(metadata->bloques, id_bloque_logico, (void *)(intptr_t)id_nuevo_bloque_fisico);
+
+            escribir_metadata(file_name, tag, metadata);
         }
         else
         {
-            marcar_bloque_ocupado_en_bitmap(query_id, id_nuevo_bloque_fisico);
-            char *path_nuevo_bloque_fisico = generar_path_bloque_fisico(id_nuevo_bloque_fisico);
+            pthread_mutex_lock(&mutex_bitmap);
+            liberar_bloque_en_bitmap(query_id, id_nuevo_bloque_fisico);
+            pthread_mutex_unlock(&mutex_bitmap);
 
-            if (escribir_bloque_fisico(path_nuevo_bloque_fisico, data))
-            {
-                list_replace(metadata->bloques, id_bloque_logico, (void *)(intptr_t)id_nuevo_bloque_fisico);
-                escribir_metadata(file_name, tag, metadata);
-            }
-            else
-            {
-                liberar_bloque_en_bitmap(query_id, id_nuevo_bloque_fisico);
-                resultado = ERROR_DESCONOCIDO;
-            }
-
-            free(path_nuevo_bloque_fisico);
+            resultado = ERROR_DESCONOCIDO;
+            goto cleanup;
         }
     }
 
+cleanup:
     free(path_bloque_fisico_actual);
-    destruir_metadata(metadata);
+    free(path_nuevo_bloque_fisico);
+    if (metadata)
+        destruir_metadata(metadata);
+
+    pthread_mutex_unlock(mutex_file);
 
     return resultado;
 }
 
 RespuestaLecturaFS leer_bloque(char *file_name, char *tag, int bloque_logico)
 {
-    usleep(config_storage.retardo_operaciones * 1000);
     RespuestaLecturaFS respuesta;
     respuesta.res_cod_op = ERROR_DESCONOCIDO;
     respuesta.contenido = NULL;
-    sleep(config_storage.retardo_acceso_a_bloque / 1000);
+    METADATA *metadata = NULL;
 
-    METADATA *metadata = cargar_metadata(file_name, tag);
+    pthread_mutex_t *mutex_file = obtener_mutex_de_file_tag(file_name, tag);
+    pthread_mutex_lock(mutex_file);
+
+    usleep(config_storage.retardo_operaciones * 1000);
+
+    metadata = cargar_metadata(file_name, tag);
 
     if (metadata == NULL)
     {
         respuesta.res_cod_op = FILE_TAG_INEXISTENTE;
-        return respuesta;
+        goto cleanup;
     }
 
     if (bloque_logico < 0 || bloque_logico >= list_size(metadata->bloques))
     {
-        destruir_metadata(metadata);
         respuesta.res_cod_op = LECTURA_O_ESCRITURA_FUERA_DE_LIMITE;
-        return respuesta;
+        goto cleanup;
     }
-
-    usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
     int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, bloque_logico);
 
-    respuesta.res_cod_op = OPERACION_OK;
+    usleep(config_storage.retardo_acceso_a_bloque * 1000);
+
     respuesta.contenido = leer_contenido_bloque_fisico(id_bloque_fisico);
 
-    destruir_metadata(metadata);
+    if (respuesta.contenido != NULL)
+    {
+        respuesta.res_cod_op = OPERACION_OK;
+    }
+    else
+    {
+        respuesta.res_cod_op = ERROR_DESCONOCIDO;
+        log_error(logger, "Error al leer el contenido físico del bloque %d", id_bloque_fisico);
+    }
+
+cleanup:
+    if (metadata)
+        destruir_metadata(metadata);
+
+    pthread_mutex_unlock(mutex_file);
 
     return respuesta;
 }
 
 RespuestaOperacionFS eliminar_tag(char *file_name, char *tag, uint32_t query_id)
 {
+    RespuestaOperacionFS resultado = OPERACION_OK;
+    char *ruta_file_tag = NULL;
+    char *ruta_prohibida = NULL;
+    char *path_bloque_fisico = NULL;
+    METADATA *metadata = NULL;
+    struct stat st = {0};
+
+    pthread_mutex_t *mutex_file = obtener_mutex_de_file_tag(file_name, tag);
+    pthread_mutex_lock(mutex_file);
+
     usleep(config_storage.retardo_operaciones * 1000);
 
-    char *ruta_file_tag = string_from_format("%s/%s/%s", rutas_storage.ruta_files, file_name, tag);
-    struct stat st = {0};
+    ruta_file_tag = string_from_format("%s/%s/%s", rutas_storage.ruta_files, file_name, tag);
+    ruta_prohibida = string_from_format("%s/%s/%s", rutas_storage.ruta_files, "initial_file", "BASE");
 
     if (stat(ruta_file_tag, &st) != 0)
     {
-        free(ruta_file_tag);
-        return FILE_TAG_INEXISTENTE;
+        resultado = FILE_TAG_INEXISTENTE;
+        goto cleanup;
     }
-    char *ruta_prohibida = string_from_format("%s/%s/%s", rutas_storage.ruta_files, "initial_file", "BASE");
 
     if (strcmp(ruta_file_tag, ruta_prohibida) == 0)
     {
         log_error(logger, "No se puede eliminar el Tag 'initial_file:BASE'. Operación abortada.");
-        free(ruta_file_tag);
-        free(ruta_prohibida);
-        return ERROR_DESCONOCIDO;
+        resultado = ERROR_DESCONOCIDO;
+        goto cleanup;
     }
 
-    METADATA *metadata = cargar_metadata(file_name, tag);
-
+    metadata = cargar_metadata(file_name, tag);
     if (metadata == NULL)
     {
-        free(ruta_file_tag);
-        free(ruta_prohibida);
-        return ERROR_DESCONOCIDO;
+        resultado = ERROR_DESCONOCIDO;
+        goto cleanup;
     }
 
     for (int i = 0; i < list_size(metadata->bloques); i++)
@@ -517,25 +657,40 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag, uint32_t query_id)
         usleep(config_storage.retardo_acceso_a_bloque * 1000);
 
         int id_bloque_fisico = (int)(intptr_t)list_get(metadata->bloques, i);
-        char *path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
+
+        if (path_bloque_fisico)
+            free(path_bloque_fisico);
+        path_bloque_fisico = generar_path_bloque_fisico(id_bloque_fisico);
 
         struct stat info_bloque;
         if (stat(path_bloque_fisico, &info_bloque) == 0)
         {
             if (info_bloque.st_nlink == 1 && id_bloque_fisico != 0)
             {
+                pthread_mutex_lock(&mutex_bitmap);
                 liberar_bloque_en_bitmap(query_id, id_bloque_fisico);
+                pthread_mutex_unlock(&mutex_bitmap);
             }
         }
 
         log_info(logger, "##%d - %s:%s Se eliminó el hard link del bloque lógico %d al bloque físico %d.", query_id, file_name, tag, i, id_bloque_fisico);
-
-        free(path_bloque_fisico);
     }
 
     eliminar_directorio_recursivamente(ruta_file_tag);
-    destruir_metadata(metadata);
-    free(ruta_file_tag);
 
-    return OPERACION_OK;
+    char *ruta_dir_file = string_from_format("%s/%s", rutas_storage.ruta_files, file_name);
+    rmdir(ruta_dir_file);
+
+    free(ruta_dir_file);
+
+cleanup:
+    free(ruta_file_tag);
+    free(ruta_prohibida);
+    free(path_bloque_fisico);
+    if (metadata)
+        destruir_metadata(metadata);
+
+    pthread_mutex_unlock(mutex_file);
+
+    return resultado;
 }
