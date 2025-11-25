@@ -61,7 +61,7 @@ void registrar_query_escucha(int socket_query)
     list_destroy_and_destroy_elements(query_data, free);
 
     Query* query = malloc(sizeof(Query));
-    query->estado = READY;
+    query->estado = NEW;
     query->qid = qid_global++;
     query->socket_escucha = socket_query;
     query->socket_monitor = -1;
@@ -71,9 +71,9 @@ void registrar_query_escucha(int socket_query)
     query->liberado = false;
     query->pc = 0;
 
-    pthread_mutex_lock(&mutex_ready);
-    list_add(lista_ready, query);
-    pthread_mutex_unlock(&mutex_ready);
+    pthread_mutex_lock(&mutex_new);
+    list_add(lista_new, query);
+    pthread_mutex_unlock(&mutex_new);
 
     log_info(logger,
         "## Se conecta un Query Control para ejecutar la Query %s con prioridad %u - Id asignado: %u.",
@@ -91,35 +91,41 @@ void registrar_query_monitor(int socket_monitor)
     Query* query = NULL;
     bool encontrado = false;
 
-    pthread_mutex_lock(&mutex_ready);
+    pthread_mutex_lock(&mutex_new);
 
-    for (int i = 0; i < list_size(lista_ready) && !encontrado; i++)
+    for (int i = 0; i < list_size(lista_new) && !encontrado; i++)
     {
-        Query* actual = list_get(lista_ready, i);
+        Query* actual = list_get(lista_new, i);
         if (strcmp(actual->path, path) == 0 && actual->socket_monitor == -1)
         {
-            query = actual;
+            query = list_remove(lista_new, i);
             encontrado = true;
         }
     }
 
-    pthread_mutex_unlock(&mutex_ready);
+    pthread_mutex_unlock(&mutex_new);
 
     if (!encontrado)
     {
-        log_error(logger, "## No se encontró la Query para el socket de monitoreo");
+        log_error(logger, "## No se encontró la Query en espera para el socket de monitoreo");
         liberar_conexion(socket_monitor);
         list_destroy_and_destroy_elements(query_data, free);
         return;
     }
 
     query->socket_monitor = socket_monitor;
-    log_info(logger, "## Socket de monitoreo registrado para Query %u", query->qid);
+    query->estado = READY;
+    
+    pthread_mutex_lock(&mutex_ready);
+    list_add(lista_ready, query);
+    pthread_mutex_unlock(&mutex_ready);
+
+    log_info(logger, "## Query %u completada. Pasa a la cola READY.", query->qid);
 
     MonitorArg* marg = malloc(sizeof(MonitorArg));
     marg->socket_monitor = socket_monitor;
     marg->qid = query->qid;
-        
+    
     pthread_t thread_monitor;
 
     int res = pthread_create(&thread_monitor, NULL, monitorear_conexion_query, (void*)marg);

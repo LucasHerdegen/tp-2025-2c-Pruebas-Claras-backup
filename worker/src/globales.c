@@ -3,13 +3,17 @@
 t_log* logger;
 t_config* config;
 ConfigWorker config_worker;
+
 int socket_master_escucha;
 int socket_master_interrupt;
 int socket_storage;
+
 _Atomic bool hay_que_ejecutar = false;
 _Atomic bool hay_interrupcion = false;
 _Atomic bool end = false;
+
 uint32_t tam_pagina;
+char* motivo_finalizacion = NULL;
 
 char* format_path(char *path, char *file_name)
 {

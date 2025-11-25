@@ -13,6 +13,7 @@ typedef struct
 
 typedef enum 
 {
+    NEW,
     READY,
     EXEC,
     EXIT
@@ -54,11 +55,14 @@ extern t_log* logger;
 extern t_config_master config_master;
 extern _Atomic uint32_t qid_global;
 
+extern t_list* lista_new;
 extern t_list* lista_ready;
 extern t_list* lista_exec;
 extern t_list* lista_exit;
 extern t_list* lista_workers;
 
+
+extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_ready;
 extern pthread_mutex_t mutex_exec;
 extern pthread_mutex_t mutex_exit;

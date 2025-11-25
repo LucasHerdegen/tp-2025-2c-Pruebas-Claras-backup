@@ -5,9 +5,12 @@ static void destruir_config();
 
 ConfigStorage config_storage;
 t_log *logger;
+t_dictionary *diccionario_mutex_file_tag;
 
-pthread_mutex_t mutex_filesystem_ops = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_workers = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_bitmap = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_hashes = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lock_manager = PTHREAD_MUTEX_INITIALIZER;
 
 t_list *lista_workers;
 
@@ -28,6 +31,8 @@ int main(int argc, char *argv[])
         log_error(logger, "Cantidad de argumentos incorrecta.");
         return EXIT_FAILURE;
     }
+
+    diccionario_mutex_file_tag = dictionary_create();
 
     char *config_path = argv[1];
 
@@ -72,14 +77,16 @@ int main(int argc, char *argv[])
     log_warning(logger, "----- Inicia Traza de Ejecucion -----");
 
     // ! IMPORTANTE QUE VAYA DESPUES DE INICIALIZAR EL FILESYSTEM. De lo contrario, no va a poder acceder al TAM_BLOQUE
-    lanzar_servidor_workers();
+    pthread_t hilo_servidor_workers = lanzar_servidor_workers();
 
-    while (1)
-    {
-    }
+    // esperar a que termine el hilo del servidor de workers
+    pthread_join(hilo_servidor_workers, NULL);
 
-    pthread_mutex_destroy(&mutex_filesystem_ops);
     pthread_mutex_destroy(&mutex_workers);
+
+    pthread_mutex_destroy(&mutex_bitmap);
+    pthread_mutex_destroy(&mutex_hashes);
+    pthread_mutex_destroy(&mutex_lock_manager);
 
     list_destroy(lista_workers);
     destruir_config();

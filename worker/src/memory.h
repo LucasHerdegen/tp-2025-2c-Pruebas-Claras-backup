@@ -251,4 +251,22 @@ int delete_filetag(char* file, char* tag, uint32_t qid);
  */
 void remove_filetag(char* file, char* tag);
 
+/**
+ * @brief Intenta recuperar un File:Tag en caso de que no se encuentre en memoria interna.
+ * * Lo crea en memoria interna si lo encuentra, si no retorna error. 
+ * @param file Nombre del archivo.
+ * @param tag Tag del archivo.
+ * @param qid Query ID para logs.
+ */
+int recuperar_filetag_de_storage(char* file, char* tag, uint32_t qid);
+
+/**
+ * @brief Busca un File:Tag independientemente si se encuentra en memoria interna o en Storage.
+ * @param file Nombre del archivo.
+ * @param tag Tag del archivo.
+ * @param qid Query ID para logs.
+ * @return FileTag* el File:Tag buscado. NULL en caso de no encontrarlo en ningún lado.
+ */
+FileTag* get_or_recover_filetag(const char* file, const char* tag, uint32_t qid);
+
 #endif

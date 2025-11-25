@@ -109,6 +109,18 @@ int main(int argc, char* argv[])
                 master_data = recibir_paquete(socket_datos);
 
                 uint32_t new_pc = *(uint32_t*)list_get(master_data, 0);
+                char* motivo_desalojo = strdup((char*)list_get(master_data, 1));
+
+                if (strcmp(motivo_desalojo, "Fin de instrucciones") != 0)
+                {
+                    log_info(logger, "## Query Finalizada - %s", motivo_desalojo);
+
+                    list_destroy_and_destroy_elements(master_data, free);
+
+                    terminar_query(socket_datos, socket_monitor, config_file, query_file);   
+                }
+
+                list_destroy_and_destroy_elements(master_data, free);
 
                 log_info(logger, "## Query Desalojada - PC: %u", new_pc);
 

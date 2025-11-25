@@ -17,6 +17,7 @@
 
 #include <commons/log.h>
 #include <commons/collections/list.h>
+#include <commons/collections/dictionary.h>
 #include <commons/config.h>
 #include <commons/config.h>
 #include <commons/temporal.h>
@@ -39,7 +40,7 @@ typedef enum
 
 typedef enum
 {
-	HANDSHAKE_MASTER_WORKER_ESCUCHA = 40,
+	HANDSHAKE_MASTER_WORKER_ESCUCHA = 0,
 	HANDSHAKE_MASTER_WORKER_INTERRUPT,
 	LECTURA_QUERY,
 	FINALIZACION_QUERY,
@@ -49,7 +50,7 @@ typedef enum
 
 typedef enum
 {
-	HANDSHAKE_MASTER_QUERY_ESCUCHA = 30,
+	HANDSHAKE_MASTER_QUERY_ESCUCHA = 10,
 	HANDSHAKE_MASTER_QUERY_MONITOR,
 	LECTURA_ARCHIVO,
 	FINALIZACION,
@@ -81,7 +82,9 @@ typedef enum
 	READ,
 	ESCRIBIR_BLOQUE,
 	SWAP_PAGE,
-	SWAP_PAGE_RESPONSE
+	SWAP_PAGE_RESPONSE,
+	FILESYSTEM_CHECK,
+	FILESYSTEM_CHECK_RESPONSE
 } op_code_worker_storage;
 
 typedef struct

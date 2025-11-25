@@ -118,17 +118,26 @@ void manejar_ejecucion(char* path, uint32_t qid, uint32_t pc)
     if (end)
     {
         paquete->codigo_operacion = FINALIZACION_QUERY;
-        agregar_a_paquete(paquete, path, strlen(path) + 1);
+        char* mensaje = motivo_finalizacion ? motivo_finalizacion : "Fin de instrucciones";
+        agregar_a_paquete(paquete, mensaje, strlen(mensaje) + 1);
     }
     else
     {
         flush_all_modified_files(qid);
         paquete->codigo_operacion = DESALOJO_QUERY;
         agregar_a_paquete(paquete, &pc, sizeof(uint32_t));
+        char* mensaje_a_enviar = motivo_finalizacion ? motivo_finalizacion : "Fin de instrucciones";
+        agregar_a_paquete(paquete, mensaje_a_enviar, strlen(mensaje_a_enviar) + 1);
     }
 
     enviar_paquete(paquete, socket_master_escucha);
     eliminar_paquete(paquete);
+
+    if (motivo_finalizacion)
+    {
+        free(motivo_finalizacion);
+        motivo_finalizacion = NULL;
+    }
     
     free(path);
 
