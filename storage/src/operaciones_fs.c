@@ -507,7 +507,7 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
         goto cleanup;
     }
 
-    if (info_bloque.st_nlink == 1 && id_bloque_fisico_actual != 0)
+    if (info_bloque.st_nlink == 2 && id_bloque_fisico_actual != 0)
     {
         if (!escribir_bloque_fisico(path_bloque_fisico_actual, data))
         {
@@ -541,6 +541,21 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
             list_replace(metadata->bloques, id_bloque_logico, (void *)(intptr_t)id_nuevo_bloque_fisico);
 
             escribir_metadata(file_name, tag, metadata);
+
+            char *path_bloque_logico = generar_path_bloque_logico(file_name, tag, id_bloque_logico);
+            if (unlink(path_bloque_logico) != 0)
+            {
+                log_error(logger, "Error al actualizar hard link (unlink) en CoW: %s", strerror(errno));
+                resultado = ERROR_DESCONOCIDO;
+                goto cleanup;
+            }
+            if (link(path_nuevo_bloque_fisico, path_bloque_logico) != 0)
+            {
+                log_error(logger, "Error al actualizar hard link (link) en CoW: %s", strerror(errno));
+                resultado = ERROR_DESCONOCIDO;
+                goto cleanup;
+            }
+            free(path_bloque_logico);
         }
         else
         {
@@ -621,7 +636,9 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag, uint32_t query_id)
     char *ruta_file_tag = NULL;
     char *ruta_prohibida = NULL;
     char *path_bloque_fisico = NULL;
+    char *ruta_dir_file = NULL;
     METADATA *metadata = NULL;
+    t_config *config_index = NULL;
     struct stat st = {0};
 
     pthread_mutex_t *mutex_file = obtener_mutex_de_file_tag(file_name, tag);
@@ -652,6 +669,8 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag, uint32_t query_id)
         goto cleanup;
     }
 
+    config_index = config_create(rutas_storage.ruta_blocks_hash_index);
+
     for (int i = 0; i < list_size(metadata->bloques); i++)
     {
         usleep(config_storage.retardo_acceso_a_bloque * 1000);
@@ -665,8 +684,25 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag, uint32_t query_id)
         struct stat info_bloque;
         if (stat(path_bloque_fisico, &info_bloque) == 0)
         {
-            if (info_bloque.st_nlink == 1 && id_bloque_fisico != 0)
+            // el st_link lo comparo con 2 ya que todavia no elimine el bloque logico como tal. Por ende, si fuera el ultimo que referencia al fisico, seria 1 del fisico + 1 del logico = 2
+            if (info_bloque.st_nlink == 2 && id_bloque_fisico != 0)
             {
+                if (config_index != NULL)
+                {
+                    void *contenido_bloque_fisico = leer_contenido_bloque_fisico(id_bloque_fisico);
+                    char *hash = crypto_md5(contenido_bloque_fisico, super_block.block_size);
+                    free(contenido_bloque_fisico);
+
+                    pthread_mutex_lock(&mutex_hashes);
+                    if (config_has_property(config_index, hash))
+                    {
+                        config_remove_key(config_index, hash);
+                        config_save(config_index);
+                    }
+                    pthread_mutex_unlock(&mutex_hashes);
+                    free(hash);
+                }
+
                 pthread_mutex_lock(&mutex_bitmap);
                 liberar_bloque_en_bitmap(query_id, id_bloque_fisico);
                 pthread_mutex_unlock(&mutex_bitmap);
@@ -678,17 +714,18 @@ RespuestaOperacionFS eliminar_tag(char *file_name, char *tag, uint32_t query_id)
 
     eliminar_directorio_recursivamente(ruta_file_tag);
 
-    char *ruta_dir_file = string_from_format("%s/%s", rutas_storage.ruta_files, file_name);
+    ruta_dir_file = string_from_format("%s/%s", rutas_storage.ruta_files, file_name);
     rmdir(ruta_dir_file);
-
-    free(ruta_dir_file);
 
 cleanup:
     free(ruta_file_tag);
     free(ruta_prohibida);
     free(path_bloque_fisico);
+    free(ruta_dir_file);
     if (metadata)
         destruir_metadata(metadata);
+    if (config_index)
+        config_destroy(config_index);
 
     pthread_mutex_unlock(mutex_file);
 
