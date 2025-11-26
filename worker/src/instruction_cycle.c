@@ -271,7 +271,7 @@ void execute(Instruccion inst, uint32_t qid)
             break;
 
         case READ_FILE:
-            char* buffer = malloc(inst.tamanio);
+            char* buffer = malloc(inst.tamanio + 1);
             err = read_file(inst.archivo, inst.tag, inst.dir_base, buffer, inst.tamanio, qid);
             buffer[inst.tamanio] = '\0';
 
@@ -295,7 +295,9 @@ void execute(Instruccion inst, uint32_t qid)
             agregar_a_paquete(paquete_master, inst.tag, strlen(inst.tag) + 1);
             agregar_a_paquete(paquete_master, buffer, inst.tamanio);
 
-            res = enviar_paquete(paquete_master, socket_master_escucha); 
+            res = enviar_paquete(paquete_master, socket_master_escucha);
+            eliminar_paquete(paquete_master);
+            
             if (res < 0)
             {
                 log_error(logger, "Se desconecto master");
