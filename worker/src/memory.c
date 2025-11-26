@@ -507,7 +507,7 @@ int fetch_page_from_storage(const char* file, const char* tag, uint32_t page_num
         return MEMORY_INCONSISTENCY;
     }
 
-    void* data = list_get(respuesta, 0);
+    void* data = list_get(respuesta, 1);
     memcpy(dest_frame, data, tam_pagina);
     list_destroy_and_destroy_elements(respuesta, free);
 
