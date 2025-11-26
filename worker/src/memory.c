@@ -823,9 +823,23 @@ int tag_file(const char* file, const char* tag, const char* file_destino, const 
 
     if (!ft || !ft_nuevo) return MEMORY_INCONSISTENCY;
 
-    ft_nuevo->paginas = ft->paginas;
-    ft_nuevo->page_count = ft->page_count;
     ft_nuevo->size_bytes = ft->size_bytes;
+    ft_nuevo->page_count = ft->page_count;
+
+    if (ft->page_count > 0)
+    {
+        ft_nuevo->paginas = malloc(sizeof(Page) * ft->page_count);
+        
+        for (int i = 0; i < ft->page_count; i++)
+        {
+            ft_nuevo->paginas[i].presencia = false;
+            ft_nuevo->paginas[i].frame_number = -1;
+            ft_nuevo->paginas[i].modificado = false;
+            ft_nuevo->paginas[i].uso = false;
+            ft_nuevo->paginas[i].en_storage = true;
+        }
+    }
+    else ft_nuevo->paginas = NULL;
 
     return SUCCESS;
 }
