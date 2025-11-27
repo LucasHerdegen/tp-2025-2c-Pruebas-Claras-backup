@@ -38,21 +38,33 @@ int main(int argc, char* argv[])
     enviar_paquete(paquete, socket_datos);
     eliminar_paquete(paquete);
 
+    int handshake_op = recibir_operacion(socket_datos);
+    if (handshake_op != HANDSHAKE_MASTER_QUERY_ESCUCHA)
+    {
+        log_error(logger, "Error: no se pudo establecer correctamente la conexión con Master");
+        return -1;
+    }
+
+    t_list* handshake_data = recibir_paquete(socket_datos);
+    uint32_t qid = *(uint32_t*)list_get(handshake_data, 0);
+    list_destroy_and_destroy_elements(handshake_data, free);
+
     paquete = crear_paquete();
     paquete->codigo_operacion = HANDSHAKE_MASTER_QUERY_MONITOR;
-    agregar_a_paquete(paquete, query_file, strlen(query_file) + 1);
+    agregar_a_paquete(paquete, &qid, sizeof(uint32_t));
     enviar_paquete(paquete, socket_monitor);
     eliminar_paquete(paquete);
 
 
-    log_info(logger, "## Solicitud de ejecución de Query: %s, prioridad: %u",
-            query_file, prioridad);
+    log_info(logger, "## Solicitud de ejecución de Query: %s, prioridad: %u, ID asignado: %u",
+            query_file, prioridad, qid);
 
     t_list* master_data = NULL;
+    int mensaje_master;
 
     while (true)
     {
-        int mensaje_master = recibir_operacion(socket_datos);
+        mensaje_master = recibir_operacion(socket_datos);
 
         switch(mensaje_master)
         {

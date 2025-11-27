@@ -99,7 +99,8 @@ void* planificador_fifo(void*)
     return NULL;
 }
 
-void* planificador_prioridades(void*) {
+void* planificador_prioridades(void*)
+{
     while (true)
     {
         sem_wait(&sem_cantidad_ready);

@@ -75,6 +75,19 @@ void registrar_query_escucha(int socket_query)
     list_add(lista_new, query);
     pthread_mutex_unlock(&mutex_new);
 
+    t_paquete* paquete = crear_paquete();
+    paquete->codigo_operacion = HANDSHAKE_MASTER_QUERY_ESCUCHA;
+    agregar_a_paquete(paquete, &query->qid, sizeof(uint32_t));
+    int res = enviar_paquete(paquete, query->socket_escucha);
+    eliminar_paquete(paquete);
+
+    if (res < 0)
+    {
+        log_error(logger, "Se desconecta Query %u antes de asociarle el socket de monitoreo");
+        gestionar_desconexion_query(query, false);
+        return;
+    }
+
     log_info(logger,
         "## Se conecta un Query Control para ejecutar la Query %s con prioridad %u - Id asignado: %u.",
         query->path,
@@ -86,7 +99,7 @@ void registrar_query_escucha(int socket_query)
 void registrar_query_monitor(int socket_monitor)
 {
     t_list* query_data = recibir_paquete(socket_monitor);
-    char* path = (char*)list_get(query_data, 0);
+    uint32_t qid = *(uint32_t*)list_get(query_data, 0);
 
     Query* query = NULL;
     bool encontrado = false;
@@ -96,7 +109,7 @@ void registrar_query_monitor(int socket_monitor)
     for (int i = 0; i < list_size(lista_new) && !encontrado; i++)
     {
         Query* actual = list_get(lista_new, i);
-        if (strcmp(actual->path, path) == 0 && actual->socket_monitor == -1)
+        if (actual->qid == qid && actual->socket_monitor == -1)
         {
             query = list_remove(lista_new, i);
             encontrado = true;
