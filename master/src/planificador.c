@@ -273,11 +273,12 @@ void* gestionar_ejecucion(void* arg)
                 paquete = crear_paquete();
                 paquete->codigo_operacion = FINALIZACION;
                 agregar_a_paquete(paquete, motivo, strlen(motivo) + 1);
+
+                log_info(logger, "## Se terminó la Query %u en el Worker %u", query->qid, worker->id);
+                log_info(logger, "## Finalizando Query %u. Motivo: %s", query->qid, motivo);
                 
                 res = enviar_paquete(paquete, query->socket_escucha);
                 eliminar_paquete(paquete);
-                
-                log_info(logger, "## Finalizando Query %u. Motivo: %s", query->qid, motivo);
                 
                 free(motivo);
 
@@ -288,35 +289,8 @@ void* gestionar_ejecucion(void* arg)
                     return NULL;
                 }
 
-                if (res < 0)
-                {
-                    gestionar_desconexion_query(query, false);
-                    desocupar_worker(worker);
-                    return NULL;
-                }
-
                 desocupar_worker(worker);
 
-                pthread_mutex_lock(&mutex_exec);
-
-                bool encontrado = false;
-                for (int i = 0; i < list_size(lista_exec) && !encontrado; i++)
-                {
-                    Query* actual = list_get(lista_exec, i);
-                    if (query->qid == actual->qid)
-                    {
-                        list_remove(lista_exec, i);
-                        encontrado = true;
-                    }
-                }
-
-                pthread_mutex_unlock(&mutex_exec);
-
-                if (!encontrado)
-                    log_error(logger, "No se encontró la query %u en EXEC al finalizar", query->qid);
-
-                query->estado = EXIT;
-                log_info(logger, "## Se terminó la Query %u en el Worker %u", query->qid, worker->id);
                 break;
 
             case LECTURA_QUERY:
