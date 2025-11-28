@@ -6,6 +6,8 @@
 # ------------------------------------------------------------------------------
 IP_MASTER="127.0.0.1"
 IP_STORAGE="127.0.0.1"
+IP_QUERY_CONTROL="127.0.0.1"
+IP_WORKER="127.0.0.1"
 PUERTO_MASTER="9001"
 PUERTO_STORAGE="9002"
 PATH_SCRIPTS="./queries/"
@@ -29,19 +31,16 @@ NC='\033[0m' # No Color
 # FUNCIÓN DE LIMPIEZA INICIAL
 # ==============================================================================
 
-# Función para limpiar/crear el archivo antes de escribir
-# Usamos local_config_file como argumento para mantener la compatibilidad
 append_to_file() {
     local local_config_file=$1
-    shift # Remover el primer argumento (el nombre del archivo)
-    # Usamos > para crear/sobrescribir, luego usamos cat <<EOF para el contenido
+    shift
     cat <<EOF > "$local_config_file"
 $@
 EOF
 }
 
 # ------------------------------------------------------------------------------
-# BLOQUES DE CONFIGURACIÓN FIJA (Appenders - Ahora usan Redirección de reemplazo)
+# BLOQUES DE CONFIGURACIÓN FIJA (Appenders)
 # ------------------------------------------------------------------------------
 
 append_master_fixed_config() {
@@ -83,7 +82,7 @@ EOF
 }
 
 # ------------------------------------------------------------------------------
-# FUNCIONES AUXILIARES (Adaptadas)
+# FUNCIONES AUXILIARES (Parseo de Argumentos)
 # ------------------------------------------------------------------------------
 
 parse_arguments() {
@@ -95,6 +94,14 @@ parse_arguments() {
                 ;;
             -s=*|--storage=*)
                 IP_STORAGE="${arg#*=}"
+                shift
+                ;;
+            -q=*|--query=*)
+                IP_QUERY_CONTROL="${arg#*=}"
+                shift
+                ;;
+            -w=*|--worker=*)
+                IP_WORKER="${arg#*=}"
                 shift
                 ;;
             *)
@@ -202,7 +209,7 @@ EOF
     echo -e "Archivos creados/modificados: $MASTER_CONFIG, $STORAGE_CONFIG, $SUPERBLOCK_CONFIG, $worker_config."
 }
 
-# Prueba 3: Errores (Todos los configs son iguales)
+# Prueba 3: Errores
 set_errores() {
     echo -e "${YELLOW}--- Configurando Prueba: Errores ---${NC}"
     local worker_config="./worker/worker1.config"
@@ -344,9 +351,11 @@ usage() {
     echo "Opciones:"
     echo "  -m=IP, --master=IP    IP del módulo Master (default: 127.0.0.1)"
     echo "  -s=IP, --storage=IP   IP del módulo Storage (default: 127.0.0.1)"
+    echo "  -q=IP, --query=IP     IP del módulo Query Control (default: 127.0.0.1)"
+    echo "  -w=IP, --worker=IP    IP del módulo Worker (default: 127.0.0.1)"
     echo ""
     echo "Ejemplo:"
-    echo "  $0 estabilidad -m=192.168.1.10 -s=192.168.1.11"
+    echo "  $0 estabilidad -m=192.168.1.10 -s=192.168.1.11 -q=192.168.1.12 -w=192.168.1.13"
     exit 1
 }
 
@@ -380,7 +389,8 @@ esac
 
 
 echo -e "\n${GREEN}¡Configuración para la prueba '$PRUEBA_NOMBRE' aplicada con éxito! ✅${NC}"
-echo "Archivos modificados: Master, Storage, Superblock, Query Control y Workers."
 echo -e "${YELLOW}IPs configuradas:${NC}"
 echo "  - Master: $IP_MASTER:$PUERTO_MASTER"
 echo "  - Storage: $IP_STORAGE:$PUERTO_STORAGE"
+echo "  - Query Control: $IP_QUERY_CONTROL"
+echo "  - Worker: $IP_WORKER"
