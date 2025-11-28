@@ -293,7 +293,7 @@ void execute(Instruccion inst, uint32_t qid)
             paquete_master->codigo_operacion = LECTURA_QUERY; 
             agregar_a_paquete(paquete_master, inst.archivo, strlen(inst.archivo) + 1);
             agregar_a_paquete(paquete_master, inst.tag, strlen(inst.tag) + 1);
-            agregar_a_paquete(paquete_master, buffer, inst.tamanio);
+            agregar_a_paquete(paquete_master, buffer, inst.tamanio + 1);
 
             res = enviar_paquete(paquete_master, socket_master_escucha);
             eliminar_paquete(paquete_master);

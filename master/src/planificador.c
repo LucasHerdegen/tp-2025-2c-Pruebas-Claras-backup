@@ -251,7 +251,10 @@ void *gestionar_ejecucion(void *arg)
 
     query->estado = EXEC;
     if (query->tiempo_espera)
+    {
         temporal_destroy(query->tiempo_espera);
+        query->tiempo_espera = NULL;
+    }
 
     pthread_mutex_lock(&mutex_exec);
     list_add(lista_exec, query);
@@ -560,8 +563,11 @@ void liberar_query(Query *query)
         query->path = NULL;
     }
 
-    if (query->tiempo_espera->status == TEMPORAL_STATUS_RUNNING)
+    if (query->tiempo_espera != NULL && query->tiempo_espera->status == TEMPORAL_STATUS_RUNNING)
+    {
         temporal_destroy(query->tiempo_espera);
+        query->tiempo_espera = NULL;
+    }
 
     free(query);
 }
@@ -641,6 +647,8 @@ void *aging_monitor(void *)
                 query->prioridad--;
                 temporal_destroy(query->tiempo_espera);
                 query->tiempo_espera = temporal_create();
+
+                log_info(logger, "##%u Cambio de prioridad: %u - %u", query->qid, query->prioridad + 1, query->prioridad);
             }
         }
 
