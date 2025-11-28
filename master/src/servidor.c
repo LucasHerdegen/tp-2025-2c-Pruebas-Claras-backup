@@ -84,7 +84,7 @@ void registrar_query_escucha(int socket_query)
     if (res < 0)
     {
         log_error(logger, "Se desconecta Query %u antes de asociarle el socket de monitoreo", query->qid);
-        gestionar_desconexion_query(query, false);
+        gestionar_desconexion_query(query->qid, false);
         return;
     }
 
@@ -172,7 +172,7 @@ void* monitorear_conexion_query(void* arg)
         Query* query = buscar_query_por_qid(qid, NULL);
 
         if (query)
-            gestionar_desconexion_query(query, false);
+            gestionar_desconexion_query(qid, false);
         
     }
 

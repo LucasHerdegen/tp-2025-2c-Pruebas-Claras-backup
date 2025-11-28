@@ -46,10 +46,10 @@ void gestionar_desconexion_worker(Worker* worker);
 /**
  * @brief Maneja la finalización o cancelación de una Query.
  * Elimina la Query de las listas (Ready/Exec), notifica al Worker si corresponde y libera memoria.
- * * @param query Puntero a la Query.
+ * * @param qid ID Query.
  * @param notifico_a_query Bool indicando si se debe enviar mensaje de finalización al socket del Query Control.
  */
-void gestionar_desconexion_query(Query* query, bool notifico_a_query);
+void gestionar_desconexion_query(uint32_t qid, bool notifico_a_query);
 
 /**
  * @brief Libera la memoria dinámica de una estructura Query y su path asociado.
