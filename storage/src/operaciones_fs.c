@@ -524,7 +524,7 @@ RespuestaOperacionFS escribir_bloque(char *file_name, char *tag, void *data, int
         {
             marcar_bloque_ocupado_en_bitmap(query_id, id_nuevo_bloque_fisico);
 
-            log_info(logger, "##%d - Bloque Físico Reservado - Número de Bloque: %d", query_id, id_nuevo_bloque_fisico);
+            // log_info(logger, "##%d - Bloque Físico Reservado - Número de Bloque: %d", query_id, id_nuevo_bloque_fisico);
         }
         pthread_mutex_unlock(&mutex_bitmap);
 
