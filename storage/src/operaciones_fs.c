@@ -189,7 +189,7 @@ RespuestaOperacionFS truncar_archivo(char *file_name, char *tag, uint32_t new_si
 
                 if (remove(path_bloque_logico) == 0)
                 {
-                    if (link_count == 1 && id_bloque_fisico != 0)
+                    if (link_count == 2 && id_bloque_fisico != 0)
                     {
                         pthread_mutex_lock(&mutex_bitmap);
                         liberar_bloque_en_bitmap(query_id, id_bloque_fisico);
